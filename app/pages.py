@@ -1,7 +1,7 @@
 from flask import current_app, jsonify, render_template
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
-from .http import api, db, fail
+from .http import api, db, database_error
 
 
 @api.get("/")
@@ -19,6 +19,6 @@ def health():
     try:
         with db().connect() as conn:
             conn.execute(text("SELECT 1"))
-    except SQLAlchemyError:
-        return fail("Database unavailable.", 503)
+    except SQLAlchemyError as error:
+        return database_error(error)
     return jsonify(status="ok")

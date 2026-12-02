@@ -1,0 +1,84 @@
+/* Self-hosted OSM geometry: no tile service, location tracking or paid API. */
+let campusMapStarted=false, campusGeometry=null, campusSvg=null, campusMarkers=null;
+let campusLots=[], campusSelected=null, campusBusy=false, campusTimer=null, campusZoom=1;
+function svgElement(tag,attrs={}) {
+  const node=document.createElementNS("http://www.w3.org/2000/svg",tag);
+  for(const [key,value] of Object.entries(attrs)) node.setAttribute(key,String(value));
+  return node;
+}
+function mapView(){
+  const w=1000/campusZoom,h=850/campusZoom;
+  campusSvg?.setAttribute("viewBox",`${(1000-w)/2} ${(850-h)/2} ${w} ${h}`);
+}
+function drawCampus(){
+  campusSvg=svgElement("svg",{viewBox:"0 0 1000 850",role:"img","aria-label":"LIU Post campus streets, buildings and parking lots"});
+  for(const kind of ["green","parking","road","building"]){
+    for(const f of campusGeometry.features.filter(f=>f.kind===kind)){
+      const shape=svgElement(kind==="road"?"polyline":"polygon",{points:f.points.map(p=>p.join(",")).join(" "),class:"map-"+kind});
+      if(f.name){const title=svgElement("title");title.textContent=f.name;shape.append(title);}
+      campusSvg.append(shape);
+    }
+  }
+  for(const [name,x,y] of [["LIU POST",500,60],["B. Davis Schwartz Library",240,388],["Humanities Hall",360,480],["Hillwood Commons",470,610],["N ↑",945,60]]){
+    const label=svgElement("text",{x,y,class:"map-label","text-anchor":"middle"});label.textContent=name;campusSvg.append(label);
+  }
+  campusMarkers=svgElement("g");campusSvg.append(campusMarkers);
+  $("campus-map").replaceChildren(campusSvg);mapView();
+}
+function lotDescription(lot){
+  return `${lot.name}: ${lot.status==="closed"?"closed":lot.available_spaces===0?"full":lot.available_spaces+" reported spaces"} (${lot.capacity} capacity)`;
+}
+function selectMapLot(id){
+  campusSelected=id;
+  const lot=campusLots.find(l=>l.lot_id===id);if(!lot)return;
+  const location=campusGeometry?.lots[String(id)];
+  $("map-details").replaceChildren(element("h3",lot.name),
+    element("p",lotDescription(lot)+". Accepted permits: "+lot.accepted_permits.join(", ")+"."),
+    element("p","Count reported "+dateTime(lot.updated_at)+". "+(location?location.landmark+". Approximate mapped position.":"No mapped position available.")));
+}
+function drawMapLots(stale=false){
+  campusMarkers?.replaceChildren();
+  const list=$("map-lot-list");
+  // Update existing buttons so the 15-second refresh does not steal keyboard focus.
+  for(const lot of campusLots){
+    const summary=lotDescription(lot);
+    let button=document.getElementById("map-lot-"+lot.lot_id);
+    if(!button){button=element("button","");button.id="map-lot-"+lot.lot_id;button.type="button";button.onclick=()=>selectMapLot(lot.lot_id);list.append(button);}
+    button.textContent=(stale?"Last known: ":"")+summary;
+    const p=campusGeometry?.lots[String(lot.lot_id)];if(!p||!campusMarkers)continue;
+    const group=svgElement("g",{class:"map-marker",role:"button",tabindex:"0","aria-label":summary, "data-lot-id":lot.lot_id});
+    const circle=svgElement("circle",{cx:p.x,cy:p.y,r:23,class:stale?"map-stale":lot.status==="closed"||lot.available_spaces===0?"map-unavailable":"map-available"});
+    const text=svgElement("text",{x:p.x,y:p.y+6,"text-anchor":"middle",class:"map-count"});
+    text.textContent=lot.status==="closed"?"×":String(lot.available_spaces);
+    const title=svgElement("title");title.textContent=summary;
+    group.append(circle,text,title);group.onclick=()=>selectMapLot(lot.lot_id);
+    group.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();selectMapLot(lot.lot_id);}};
+    campusMarkers.append(group);
+  }
+  if(campusSelected!==null)selectMapLot(campusSelected);
+}
+async function refreshCampusMap(){
+  if(campusBusy||document.hidden)return;
+  campusBusy=true;$("map-refresh").disabled=true;
+  try{
+    if(!campusGeometry){
+      try {campusGeometry=await request("/static/campus-map.json");drawCampus();}
+      catch(error){$("campus-map").textContent="Map drawing unavailable. Parking availability remains available below.";}
+    }
+    const data=await request("/api/map/lots");campusLots=data.lots;drawMapLots();
+    $("map-status").textContent="Connected · checked "+dateTime(data.fetched_at)+" · refreshes every 15 seconds. Counts may be older; select a lot for its report time.";
+  }catch(error){
+    drawMapLots(true);
+    $("map-status").textContent="Availability update failed. Displayed counts are last known and may be outdated. "+error.message;
+    if(error.status===401){clearInterval(campusTimer);campusTimer=null;}
+  }finally{campusBusy=false;$("map-refresh").disabled=false;}
+}
+function startCampusMap(){
+  if(campusMapStarted)return;campusMapStarted=true;
+  $("map-refresh").onclick=refreshCampusMap;
+  $("map-zoom-in").onclick=()=>{campusZoom=Math.min(2.5,campusZoom+0.25);mapView();};
+  $("map-zoom-out").onclick=()=>{campusZoom=Math.max(1,campusZoom-0.25);mapView();};
+  $("map-reset").onclick=()=>{campusZoom=1;mapView();};
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshCampusMap();});
+  refreshCampusMap();campusTimer=setInterval(refreshCampusMap,15000);
+}

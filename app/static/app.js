@@ -2,10 +2,29 @@ let csrfToken = "", registration = false, editing = null, buildingNames = {}, ca
 const $ = id => document.getElementById(id);
 const days = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
 async function request(path, method="GET", data) {
-  const response = await fetch(path,{method,headers:{"Content-Type":"application/json","X-CSRF-Token":csrfToken},body:data===undefined?undefined:JSON.stringify(data)});
-  const result = response.status===204 ? null : await response.json();
-  if(!response.ok) throw new Error(result.error?.message || "Request failed. Please try again.");
-  return result;
+  const controller = new AbortController();
+  const timer = setTimeout(()=>controller.abort(), 12000);
+  try {
+    let response;
+    try {
+      response = await fetch(path,{method,signal:controller.signal,headers:{"Content-Type":"application/json","X-CSRF-Token":csrfToken},body:data===undefined?undefined:JSON.stringify(data)});
+    } catch(error) {
+      throw new Error(error.name==="AbortError"
+        ? "The request timed out. Refresh to check whether your change was saved before trying again."
+        : "Cannot reach the server. Check your connection, then refresh to check whether your change was saved.");
+    }
+    if(response.status===204) return null;
+    let result;
+    try {result=await response.json();} catch(error) {
+      throw new Error("The server returned an unreadable response. Refresh to check your data before trying again.");
+    }
+    if(!response.ok) {
+      const error = new Error(result?.error?.message || "Request failed. Please try again.");
+      error.status=response.status;
+      throw error;
+    }
+    return result;
+  } finally {clearTimeout(timer);}
 }
 function element(tag,text){const e=document.createElement(tag);e.textContent=text;return e;}
 function message(text){$("message").textContent=text;}
@@ -43,8 +62,9 @@ async function refreshStudent(){
   }
 }
 async function refreshAdmin(){
+  const lots=await request("/api/admin/lots");
   const panel=$("lots");panel.replaceChildren();
-  for(const lot of await request("/api/admin/lots")){
+  for(const lot of lots){
     const form=element("form","");form.className="card";form.setAttribute("aria-label",lot.name);form.append(element("h3",lot.name));
     const label=element("label","Reported spaces / "+lot.capacity);const count=element("input","");count.type="number";count.min=0;count.max=lot.capacity;count.value=lot.available_spaces;count.required=true;label.append(count);form.append(label);
     const statusLabel=element("label","Lot status"),select=element("select","");
@@ -58,6 +78,7 @@ async function refreshAdmin(){
 async function show(){
   const user=await request("/api/me");$("login-panel").hidden=true;$("dashboard").hidden=false;$("account").textContent=user.email;$("welcome").textContent=user.role==="admin"?"Parking administration":"Your parking plan";
   $("student").hidden=user.role!=="student";$("admin").hidden=user.role!=="admin";
+  startCampusMap();
   if(user.role==="admin"){await refreshAdmin();return;}
   const [permits,buildings]=await Promise.all([request("/api/permits"),request("/api/buildings")]);
   $("permit").replaceChildren();const blank=element("option","Choose your permit");blank.value="";$("permit").append(blank);
@@ -72,7 +93,7 @@ $("class-form").onsubmit=e=>{e.preventDefault();submit(e.target,async()=>{const 
 $("cancel-edit").onclick=resetClassForm;
 $("refresh").onclick=()=>refreshStudent().catch(report);
 $("logout").onclick=async()=>{try{await request("/api/auth/logout","POST",{});location.reload();}catch(error){report(error);}};
-(async()=>{try{csrfToken=(await request("/api/auth/csrf")).csrf_token;const response=await fetch("/api/me");if(response.ok)await show();}catch(error){report(error);}})();
+(async()=>{try{csrfToken=(await request("/api/auth/csrf")).csrf_token;await show();}catch(error){if(error.status!==401)report(error);}})();
 
 $("delete-account").onsubmit = e => {
   e.preventDefault();

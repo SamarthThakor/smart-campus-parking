@@ -3,11 +3,31 @@
 import secrets
 from datetime import datetime
 from zoneinfo import ZoneInfo
-from flask import Blueprint, current_app, jsonify, request, session
+from flask import Blueprint, current_app, g, jsonify, request, session
 from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.exceptions import HTTPException
 
 api = Blueprint("api", __name__)
+
+
+@api.before_app_request
+def identify_request():
+    g.request_id = secrets.token_hex(8)
+
+
+@api.after_app_request
+def identify_response(response):
+    response.headers["X-Request-ID"] = getattr(g, "request_id", "unavailable")
+    return response
+
+
+def log_failure(error):
+    # Log location and type only: exception messages, SQL and inputs can be private.
+    current_app.logger.error(
+        "request_id=%s endpoint=%s method=%s error=%s",
+        getattr(g, "request_id", "unavailable"), request.endpoint,
+        request.method, type(error).__name__,
+    )
 
 
 def fail(message, status=400):
@@ -50,8 +70,15 @@ def missing(error):
 @api.app_errorhandler(SQLAlchemyError)
 def database_error(error):
     # SQL exception text can contain parameter values. Do not log that payload.
-    current_app.logger.error("Database operation failed (%s)", type(error).__name__)
-    return fail("Database operation failed.", 500)
+    log_failure(error)
+    return fail("Parking data is temporarily unavailable. Please try again shortly.", 503)
+
+
+@api.app_errorhandler(Exception)
+def unexpected_error(error):
+    log_failure(error)
+    return fail("An unexpected error occurred. Please try again. Reference: "
+                + getattr(g, "request_id", "unavailable"), 500)
 
 
 @api.app_errorhandler(HTTPException)

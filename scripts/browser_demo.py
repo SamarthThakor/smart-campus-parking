@@ -99,6 +99,8 @@ try:
         page.get_by_label("Password", exact=True).fill("DemoParking123!")
         page.get_by_role("button", name="Create account", exact=True).click()
         expect(page.locator("#dashboard")).to_be_visible()
+        expect(page.locator("#campus-map svg")).to_be_visible()
+        expect(page.locator("#map-lot-1")).to_contain_text("10 reported spaces")
         page.get_by_label("Permit type", exact=True).select_option("1")
         page.get_by_role("button", name="Save permit", exact=True).click()
         expect(page.locator("#message")).to_have_text("Permit saved.")
@@ -203,7 +205,54 @@ try:
         admin.get_by_role("form", name="Lot B", exact=True).scroll_into_view_if_needed()
         screenshot(admin, "06-alpha-admin-history.png")
         privacy = page.request.get(URL + "/privacy")
-        assert privacy.ok and "What this alpha stores" in privacy.text()
+        assert privacy.ok and "What this beta stores" in privacy.text()
+        # Beta fault injection: keep existing content and recover without re-login.
+        previous_plan = page.locator("#recommendation").inner_text()
+        context.set_offline(True)
+        page.locator("#refresh").click()
+        expect(page.locator("#message")).to_contain_text("Cannot reach the server")
+        assert page.locator("#recommendation").inner_text() == previous_plan
+        context.set_offline(False)
+        page.route("**/api/recommendations", lambda route: route.fulfill(
+            status=502, content_type="text/html", body="<h1>Proxy unavailable</h1>"))
+        page.locator("#refresh").click()
+        expect(page.locator("#message")).to_contain_text("unreadable response")
+        page.unroute("**/api/recommendations")
+        stalled_routes = []
+        page.route("**/api/recommendations", lambda route: stalled_routes.append(route))
+        page.locator("#refresh").click()
+        expect(page.locator("#message")).to_contain_text("timed out", timeout=16000)
+        for stalled_route in stalled_routes:
+            stalled_route.abort()
+        page.unroute("**/api/recommendations")
+        page.locator("#refresh").click()
+        expect(page.locator("#recommendation")).to_contain_text("Lot A")
+        old_lots = admin.locator("#lots").inner_text()
+        admin.route("**/api/admin/lots", lambda route: route.fulfill(
+            status=503, content_type="application/json",
+            body='{"error":{"message":"Parking data is temporarily unavailable."}}'))
+        admin.evaluate("refreshAdmin().catch(report)")
+        expect(admin.locator("#message")).to_contain_text("temporarily unavailable")
+        assert admin.locator("#lots").inner_text() == old_lots
+        admin.unroute("**/api/admin/lots")
+        admin.evaluate("refreshAdmin()")
+        # The student map must change automatically after an administrator save.
+        lot_a_form=admin.get_by_role("form", name="Lot A", exact=True)
+        lot_a_form.locator('input[type="number"]').fill("7")
+        lot_a_form.get_by_role("button", name="Save lot").click()
+        expect(page.locator("#map-lot-1")).to_contain_text("7 reported spaces",timeout=20000)
+        page.locator("#map-lot-1").click()
+        expect(page.locator("#map-details")).to_contain_text("Count reported")
+        page.route("**/api/map/lots", lambda route: route.fulfill(status=503,
+            content_type="application/json",body='{"error":{"message":"Database temporarily unavailable."}}'))
+        page.locator("#map-refresh").click()
+        expect(page.locator("#map-status")).to_contain_text("last known")
+        expect(page.locator("#map-lot-1")).to_contain_text("7 reported spaces")
+        page.unroute("**/api/map/lots")
+        page.locator("#map-refresh").click()
+        expect(page.locator("#map-status")).to_contain_text("Connected")
+        screenshot(page,"07-beta-campus-map-mobile.png")
+        screenshot(admin,"08-beta-campus-map-admin.png")
         delete_form = page.locator("#delete-account")
         delete_form.get_by_label("Confirm your password to delete your account").fill(
             "DemoParking123!"
@@ -248,6 +297,15 @@ try:
                 "privacy notice",
                 "account deletion through UI",
                 "no orphan sessions",
+                "offline error preserves parking plan",
+                "HTML proxy error is readable",
+                "request timeout provides save-status guidance",
+                "student refresh recovers after network failure",
+                "admin outage preserves lot forms and recovers",
+                "campus map displays local OSM geometry",
+                "student map automatically reflects administrator save",
+                "map details include report timestamp",
+                "map outage preserves last-known availability and recovers",
             ],
             "schema_revision": revision,
             "saved_class_before_deletion": list(row),
