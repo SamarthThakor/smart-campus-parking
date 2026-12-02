@@ -10,6 +10,16 @@
 <button id="auth-switch" class="link">Create a student account</button>
 {% if demo %}<p class="note">Local demo: alex@example.test (student), jordan@example.test (admin). Password: DemoParking123! All demo locations and accounts are fictional.</p>{% endif %}</section>
 <section id="dashboard" hidden><div class="row"><div><p class="eyebrow" id="account"></p><h2 id="welcome">Your parking plan</h2></div><button id="logout" class="secondary">Sign out</button></div>
+<section class="card campus-map-card" aria-labelledby="map-title">
+<div class="row"><h2 id="map-title">LIU Post parking map</h2><button id="map-refresh" class="secondary" type="button">Refresh map</button></div>
+<p>Availability refreshes every 15 seconds while this page is visible. Counts are administrator-reported test data, not sensor readings.</p>
+<p id="map-status" role="status" aria-live="polite">Loading campus map...</p>
+<div class="map-controls"><button type="button" id="map-zoom-in" aria-label="Zoom in campus map">+</button><button type="button" id="map-zoom-out" aria-label="Zoom out campus map">-</button><button type="button" id="map-reset">Reset map</button></div>
+<div id="campus-map" aria-label="Campus map with parking availability"></div>
+<p class="note">Green: open with spaces. Red: full or closed. Gray: no recent availability check. Select a marker or a lot below for details.</p>
+<div id="map-details" role="status" aria-live="polite"></div><div id="map-lot-list" class="map-lot-list"></div>
+<p class="note">Map data &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>, ODbL. Campus geometry retrieved December 1, 2026. Lot A/B/C and Staff Lot are project labels assigned to mapped parking areas; capacities, permit rules and counts are fictional. <a href="https://www.liu.edu/post/map" target="_blank" rel="noopener noreferrer">Official LIU campus map</a>.</p>
+</section>
 <div id="student" hidden>
 <div class="row"><p id="campus-time">Class times use the campus time zone.</p><button id="refresh" class="secondary">Refresh parking</button></div>
 <article id="recommendation" class="card recommendation"></article>
@@ -22,5 +32,5 @@
 </div>
 <div id="admin" hidden><p>Keep reported spaces and lot status current. Saved changes apply to the next student parking request.</p><div id="lots" class="lot-grid"></div><section class="card"><h2>Recent administrator changes</h2><button id="refresh-history" class="secondary">Refresh history</button><div id="audit-history"></div></section></div>
 </section>
-<footer>Alpha release: locations and counts are fictional. Use test data only.<br><a href="/privacy">Privacy and data controls</a><br>Reported availability does not reserve a space. Refresh before traveling.</footer>
-</main><script src="/static/app.js"></script></body></html>
+<footer>Beta release: campus map geometry is from OpenStreetMap; parking rules, counts and walking estimates are test data. Use test data only.<br><a href="/privacy">Privacy and data controls</a><br>Reported availability does not reserve a space. Refresh before traveling.</footer>
+</main><script src="/static/campus-map.js"></script><script src="/static/app.js"></script></body></html>

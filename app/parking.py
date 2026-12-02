@@ -7,6 +7,24 @@ from .models import lots, lot_permits, permits, lot_updates
 from .services import recommend_parking, update_lot
 
 
+@api.get("/api/map/lots")
+def map_lots():
+    """Authenticated, read-only availability snapshot shared by both roles."""
+    with db().connect() as conn:
+        records = []
+        for row in conn.execute(select(lots).order_by(lots.c.lot_id)).mappings():
+            accepted = list(conn.execute(
+                select(permits.c.name).join(lot_permits)
+                .where(lot_permits.c.lot_id == row["lot_id"])
+                .order_by(permits.c.permit_id)
+            ).scalars())
+            records.append({key: row[key] for key in
+                            ("lot_id", "name", "capacity", "available_spaces", "status", "updated_at")}
+                           | {"accepted_permits": accepted})
+    return jsonify(lots=records, fetched_at=datetime.now(timezone.utc).isoformat(),
+                   refresh_seconds=15, source="Administrator-reported demo availability")
+
+
 @api.get("/api/recommendations")
 def recommendation():
     with db().connect() as conn:

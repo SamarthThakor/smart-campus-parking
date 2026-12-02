@@ -1,0 +1,11 @@
+# Beta error handling
+
+`app/http.py` provides JSON errors and server-generated request IDs. SQLAlchemy errors produce a recoverable 503; unexpected exceptions produce a generic 500 with a reference ID. Logs contain request ID, route endpoint, method and exception class, excluding SQL text, passwords, input values and raw exception messages. This deliberately trades detailed stack traces for privacy. Reproduce with the request reference and failure tests. Gunicorn/systemd captures server stderr; inspect `journalctl -u smart-campus-parking`. Service logs are operational evidence, not public report attachments.
+
+Existing validation, CSRF and role/owner checks retain their HTTP error status. Database transactions roll back failed writes. The health endpoint tests the database and reports 503 on failure. Startup migrations/configuration failures stop startup rather than serving against an unsafe schema. The release script restores the previous code if the new service fails health checks.
+
+The frontend uses a twelve-second request deadline, readable offline/timeout/non-JSON errors, and finally blocks that restore submit controls. It does not retry writes automatically because a lost response can occur after the server committed the change. Users are told to refresh and inspect saved state first. Student and administrator content is fetched before replacement. The map has its own failure status and preserves last-known availability. If local map geometry fails, availability remains in an accessible text list.
+
+The product has no file-upload/import feature. Multipart files are rejected by JSON validation without changing the schedule; oversized requests return 413. The product has no runtime third-party API integration. Map data is self-hosted, so a third-party mapping outage does not blank the campus map. Browser timeout/proxy-error tests apply to the application requests that actually exist. Do not claim tests of integrations the product does not have.
+
+Known limits: no sensors, reservations, official fines, email verification/recovery, MFA or application-level database encryption. Polling does not make old administrator reports fresh. SQLite and a single host limit scale. CI reduces regression risk but is not penetration-test certification.
