@@ -1,0 +1,29 @@
+{
+  "verified_at": "2026-12-02T23:54:30.004080+00:00",
+  "release": "1f8d3710331d097b2c597e2038f6670e1ca4b59d",
+  "url": "https://smartcampusparking.34-233-200-219.sslip.io",
+  "result": "passed",
+  "checks": [
+    "HTTPS beta home",
+    "CSP retained",
+    "Database health",
+    "Map requires authentication",
+    "Self-hosted campus geometry",
+    "Temporary student registration",
+    "Student sign-in",
+    "Secure session cookie",
+    "Authenticated map snapshot",
+    "Availability timestamps and private cache",
+    "Student cannot administer lots",
+    "Permit saved",
+    "Schedule saved",
+    "Schedule read back",
+    "Recommendations available",
+    "Student export",
+    "Temporary account removed"
+  ],
+  "limitations": [
+    "Administrator changes and automatic browser propagation were tested locally; not repeated with the live administrator account.",
+    "No peer-team application review has been supplied."
+  ]
+}
