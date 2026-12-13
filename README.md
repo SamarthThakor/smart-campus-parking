@@ -13,10 +13,7 @@ Repository: https://github.com/SamarthThakor/smart-campus-parking
 
 ## Release status
 
-MS6 profile editing has passed local verification. It is not yet published or
-deployed. The last recorded live beta verification was December 2, 2026.
-Professor/peer feedback on our MS5 app has not yet been received. See
-[MS6 preparation](docs/MS6_PREPARATION.md) for remaining release requirements.
+MS6 is live on the existing AWS Lightsail instance. The final release shipped on December 13, 2026, with profile editing, revised sign-in, report freshness checks and additional destinations. See the [deployment and verification record](docs/MS6_RELEASE_STATUS.md).
 
 Start with the [user and maintainer guide](docs/MS6_USER_GUIDE.md) for student
 and administrator workflows, troubleshooting and definitions. The
