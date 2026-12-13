@@ -72,6 +72,13 @@ def screenshot(page, name):
     page.screenshot(path=str(OUT / name), full_page=True)
 
 
+def account_action(page, action):
+    page.locator("#account-menu summary").click()
+    page.get_by_role("navigation", name="Account navigation").get_by_role(
+        "button", name=action, exact=True
+    ).click()
+
+
 try:
     subprocess.run(
         [sys.executable, "-m", "flask", "--app", "app:create_app", "seed-demo"],
@@ -259,7 +266,18 @@ try:
         screenshot(page,"07-beta-campus-map-mobile.png")
         screenshot(admin,"08-beta-campus-map-admin.png")
         # Real browser profile controls use the same persisted owner record.
-        page.locator('#profile-panel summary').click()
+        page.locator("#account-menu summary").press("Enter")
+        expect(page.get_by_role("button", name="Sign out", exact=True)).to_be_visible()
+        page.get_by_role("button", name="My profile", exact=True).press("Escape")
+        expect(page.get_by_role("navigation", name="Account navigation")).to_be_hidden()
+        expect(page.locator("#account-menu summary")).to_be_focused()
+        account_action(page, "My profile")
+        expect(page.get_by_role("heading", name="My profile", exact=True)).to_be_focused()
+        expect(page.locator("#dashboard-home")).to_be_hidden()
+        account_action(page, "Dashboard")
+        expect(page.locator("#student")).to_be_visible()
+        expect(page.locator("#profile-panel")).to_be_hidden()
+        account_action(page, "My profile")
         profile = page.locator('#profile-form')
         profile.get_by_label('Display name', exact=True).fill('Taylor <img src=x onerror=alert(1)>')
         profile.get_by_role('button', name='Save profile').click()
@@ -267,7 +285,7 @@ try:
         expect(page.locator('#account')).to_contain_text('Taylor <img')
         assert page.locator('#account img').count() == 0
         page.reload()
-        page.locator('#profile-panel summary').click()
+        account_action(page, "My profile")
         expect(profile.get_by_label('Display name', exact=True)).to_have_value('Taylor <img src=x onerror=alert(1)>')
         with sqlite3.connect(DB) as conn:
             assert conn.execute('SELECT display_name FROM user WHERE email=?', ('mvp@example.test',)).fetchone()[0].startswith('Taylor <img')
@@ -280,13 +298,26 @@ try:
         context.set_offline(False)
         profile.get_by_role('button', name='Save profile').click()
         expect(page.locator('#profile-message')).to_have_text('Profile saved.')
-        admin.locator('#profile-panel summary').click()
+        account_action(admin, "My profile")
+        expect(admin.locator("#dashboard-home")).to_be_hidden()
+        account_action(admin, "Dashboard")
+        expect(admin.locator("#admin")).to_be_visible()
+        expect(admin.locator("#student")).to_be_hidden()
+        account_action(admin, "My profile")
         admin.locator('#profile-form').get_by_label('Display name', exact=True).fill('Parking Administrator')
         admin.get_by_role('button', name='Save profile', exact=True).click()
         expect(admin.locator('#profile-message')).to_have_text('Profile saved.')
         assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
         screenshot(page, '09-profile-student-mobile.png')
         screenshot(admin, '10-profile-admin.png')
+        page.locator("#account-menu summary").click()
+        page.evaluate("window.scrollTo(0, 0)")
+        page.screenshot(path=str(OUT / "11-account-menu-mobile.png"))
+        page.locator("#account-menu summary").press("Escape")
+        admin.locator("#account-menu summary").click()
+        admin.evaluate("window.scrollTo(0, 0)")
+        admin.screenshot(path=str(OUT / "12-account-menu-admin.png"))
+        admin.locator("#account-menu summary").press("Escape")
         second_context = browser.new_context()
         second_page = second_context.new_page()
         sign_in(second_page, 'mvp@example.test')
@@ -332,6 +363,9 @@ try:
                 == 0
             )
         assert not errors, errors
+        account_action(admin, "Sign out")
+        expect(admin.locator("#login-panel")).to_be_visible()
+        expect(admin.locator("#account-menu")).to_be_hidden()
         report = {
             "result": "passed",
             "checks": [
@@ -377,6 +411,10 @@ try:
                 "lot buttons show the original report time",
                 "class form offers three campus destinations",
                 "parking recommendation explains the arrival buffer",
+                "student account menu opens the profile and returns to the student dashboard",
+                "administrator account menu returns to the administrator dashboard",
+                "account menu supports keyboard dismissal and focus restoration",
+                "sign out through the account menu returns to sign-in",
             ],
             "schema_revision": revision,
             "saved_class_before_deletion": list(row),

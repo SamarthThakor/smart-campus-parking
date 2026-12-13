@@ -80,7 +80,12 @@ async function refreshAdmin(){
   }
 }
 async function show(){
-  const user=await request("/api/me");$("login-panel").hidden=true;$("dashboard").hidden=false;$("account").textContent=user.email;$("welcome").textContent=user.role==="admin"?"Parking administration":"Your parking plan";
+  const user=await request("/api/me");
+  $("login-panel").hidden=true;
+  $("campus-label").hidden=true;
+  $("account-menu").hidden=false;
+  $("dashboard").hidden=false;
+  $("welcome").textContent=user.role==="admin"?"Parking administration":"Your parking plan";
   $("profile-form").elements.display_name.value=user.display_name;
   $("profile-email").textContent="Sign-in email: "+user.email;
   $("account").textContent=user.display_name ? user.display_name+" | "+user.email : user.email;
@@ -98,6 +103,33 @@ $("login").onsubmit=e=>{e.preventDefault();submit(e.target,async()=>{const data=
 $("permit-form").onsubmit=e=>{e.preventDefault();submit(e.target,async()=>{await request("/api/me/permit","PATCH",{permit_id:Number($("permit").value)});message("Permit saved.");await refreshStudent();});};
 $("class-form").onsubmit=e=>{e.preventDefault();submit(e.target,async()=>{const data=Object.fromEntries(new FormData(e.target));data.weekday=Number(data.weekday);data.building_id=Number(data.building_id);await request(editing?"/api/classes/"+editing:"/api/classes",editing?"PATCH":"POST",data);resetClassForm();message("Class saved to your weekly schedule.");await refreshStudent();});};
 $("cancel-edit").onclick=resetClassForm;
+const accountMenu=$("account-menu");
+function showAccountView(profile){
+  const returning= $("dashboard-home").hidden && !profile;
+  accountMenu.open=false;
+  if(!profile){
+    $("password-form").reset();
+    $("password-message").textContent="";
+  }
+  $("dashboard-home").hidden=profile;
+  $("profile-panel").hidden=!profile;
+  $(profile?"go-dashboard":"go-profile").removeAttribute("aria-current");
+  $(profile?"go-profile":"go-dashboard").setAttribute("aria-current","page");
+  $(profile?"profile-heading":"welcome").focus();
+  if(returning)refreshCampusMap();
+}
+$("go-profile").onclick=()=>showAccountView(true);
+$("go-dashboard").onclick=()=>showAccountView(false);
+document.addEventListener("click",event=>{
+  if(accountMenu.open&&!accountMenu.contains(event.target))accountMenu.open=false;
+});
+accountMenu.addEventListener("keydown",event=>{
+  if(event.key==="Escape"&&accountMenu.open){
+    event.preventDefault();
+    accountMenu.open=false;
+    accountMenu.querySelector("summary").focus();
+  }
+});
 $("profile-form").onsubmit=e=>{
   e.preventDefault();$("profile-message").textContent="";
   submit(e.target,async()=>{

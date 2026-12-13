@@ -18,7 +18,7 @@ The app helps LIU Post students choose a parking lot based on their permit and n
 
 Each lot button shows when its count was reported. Select a marker or lot button for details. Green means recently reported spaces. Red means full or closed. Gray means availability is unknown. A report expires after 24 hours and drops out of recommendations. **Refresh map** checks for reports immediately. The visible map checks every 15 seconds. Parking counts and walking times are simulated.
 
-In the MS6 candidate, open **My profile** to edit or clear your display name and select **Save profile**. Your sign-in email is read-only. To change your password, enter your current password and the new password twice. The new password must be different and contain 12–128 characters. After success, sign in again with your new password. Existing sessions for that account expire immediately.
+Open **Account** in the top-right corner and choose **My profile** to edit or clear your display name. Select **Save profile** to keep the change. Your sign-in email is read-only. To change your password, enter your current password and the new password twice. The new password must be different and contain 12–128 characters. After success, sign in again with your new password. Existing sessions for that account expire immediately. Use **Account > Dashboard** to return to your student or administrator home screen, or **Account > Sign out** to end your session.
 
 Students can use **Your data** to download their own account and class information as a JSON file, or to permanently delete the account after confirming the password. JSON is a plain-text format that other programs can read.
 

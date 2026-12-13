@@ -19,7 +19,7 @@
 .map-lot-list {display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:.6rem;margin-top:1rem}
 .map-lot-list button {font-size:.85rem;text-align:left}
 #map-status {font-size:.9rem}#map-details:empty {display:none}
-summary{cursor:pointer;font-weight:700;font-size:20px;min-height:44px;padding:8px 0}summary:focus-visible{outline:3px solid #c39741;outline-offset:3px}#profile-panel[open]>summary{margin-bottom:16px}#profile-message,#password-message{overflow-wrap:anywhere}#profile-panel input:read-only{background:#f3f6f2}
+summary:focus-visible{outline:3px solid #c39741;outline-offset:3px}#profile-message,#password-message{overflow-wrap:anywhere}
 
 .site-header {display:flex;align-items:center;justify-content:space-between;gap:16px}
 .campus-label {color:#496659;font-size:.9rem;white-space:nowrap}
@@ -32,6 +32,16 @@ summary{cursor:pointer;font-weight:700;font-size:20px;min-height:44px;padding:8p
 .confirm-count {display:flex;align-items:center;gap:8px}
 .confirm-count input {width:18px;height:18px;min-height:0}
 #account {overflow-wrap:anywhere}
+.account-menu {position:relative;flex:none;margin-left:auto;z-index:2}
+.account-toggle {list-style:none;display:flex;align-items:center;gap:9px;min-height:44px;padding:9px 12px;border:1px solid #afc2b6;border-radius:8px;background:white;cursor:pointer;font-weight:700}
+.account-toggle::-webkit-details-marker {display:none}
+.account-toggle::after {content:"";width:7px;height:7px;border-right:2px solid;border-bottom:2px solid;transform:rotate(45deg);margin:0 3px 3px 0}
+.account-menu[open] .account-toggle::after {transform:rotate(225deg);margin-bottom:0;margin-top:3px}
+.account-links {position:absolute;right:0;top:calc(100% + 8px);width:min(260px,calc(100vw - 32px));padding:7px;border:1px solid #d7e1da;border-radius:12px;background:white;box-shadow:0 10px 28px #163d3526}
+.account-name {padding:8px 10px;margin:0 0 4px;font-size:.875rem;color:#496659;border-bottom:1px solid #e0e8e1}
+.account-links button {width:100%;text-align:left;background:white;color:#183c35;border-color:transparent;padding:9px 10px}
+.account-links button:hover,.account-links button[aria-current="page"] {background:#e8f1eb}
+.account-links #logout {border-top-color:#e0e8e1;border-radius:0 0 7px 7px;color:#8b3030}
 @media(max-width:650px){
   #login-panel {grid-template-columns:1fr;gap:16px}
   .auth-intro h1 {max-width:19ch}

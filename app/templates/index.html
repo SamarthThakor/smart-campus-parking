@@ -3,7 +3,19 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Smart Campus Parking</title><link rel="stylesheet" href="/static/style.css"></head>
 <body><main>
-<header class="site-header"><div class="brand"><span class="mark" aria-hidden="true">P</span> Smart Campus Parking</div><span class="campus-label">LIU Post</span></header>
+<header class="site-header">
+  <div class="brand"><span class="mark" aria-hidden="true">P</span> Smart Campus Parking</div>
+  <span class="campus-label" id="campus-label">LIU Post</span>
+  <details id="account-menu" class="account-menu" hidden>
+    <summary class="account-toggle">Account</summary>
+    <nav class="account-links" aria-label="Account navigation">
+      <p id="account" class="account-name"></p>
+      <button id="go-profile" type="button">My profile</button>
+      <button id="go-dashboard" type="button" aria-current="page">Dashboard</button>
+      <button id="logout" type="button">Sign out</button>
+    </nav>
+  </details>
+</header>
 <p id="message" role="status" aria-live="polite"></p>
 <section id="login-panel" aria-labelledby="auth-title">
 <div class="auth-intro"><h1>Campus parking, planned around class.</h1><p>Use your permit and class schedule to find a suitable lot near your next class.</p></div>
@@ -11,15 +23,18 @@
 <form id="login"><label>Email<input name="email" type="email" required autocomplete="username"></label><label>Password<input name="password" type="password" required autocomplete="current-password" maxlength="128"></label><button id="auth-submit">Sign in</button></form>
 <button id="auth-switch" class="link" type="button">Create a student account</button>
 {% if demo %}<p class="note">Local demo: alex@example.test (student), jordan@example.test (admin). Password: DemoParking123! All demo locations and accounts are fictional.</p>{% endif %}</div></section>
-<section id="dashboard" hidden><div class="row"><div><p class="eyebrow" id="account"></p><h2 id="welcome">Your parking plan</h2></div><button id="logout" class="secondary">Sign out</button></div>
-<details id="profile-panel" class="card"><summary>My profile</summary>
+<section id="dashboard" hidden>
+<section id="profile-panel" class="card" aria-labelledby="profile-heading" hidden>
+<h2 id="profile-heading" tabindex="-1">My profile</h2>
 <p id="profile-email" class="note"></p><p class="note">Your email is your sign-in address. Email changes are not available in this release.</p>
-<div class="pair"><section aria-labelledby="profile-title"><h2 id="profile-title">Display name</h2>
+<div class="pair"><section aria-labelledby="profile-title"><h3 id="profile-title">Display name</h3>
 <form id="profile-form"><label>Display name<input name="display_name" maxlength="80" autocomplete="name" aria-describedby="name-help"></label><p id="name-help" class="note">Optional. Leave blank to use your email on the dashboard.</p><button>Save profile</button></form>
 <p id="profile-message" role="status" aria-live="polite"></p></section>
-<section aria-labelledby="password-title"><h2 id="password-title">Change password</h2><p class="note">Changing your password signs you out on all devices.</p>
+<section aria-labelledby="password-title"><h3 id="password-title">Change password</h3><p class="note">Changing your password signs you out on all devices.</p>
 <form id="password-form"><label>Current password<input name="current_password" type="password" required maxlength="128" autocomplete="current-password"></label><label>New password<input name="new_password" type="password" required minlength="12" maxlength="128" autocomplete="new-password"></label><label>Confirm new password<input name="confirm_password" type="password" required minlength="12" maxlength="128" autocomplete="new-password"></label><button>Change password</button></form>
-<p id="password-message" role="status" aria-live="polite"></p></section></div></details>
+<p id="password-message" role="status" aria-live="polite"></p></section></div></section>
+<div id="dashboard-home">
+<h2 id="welcome" tabindex="-1">Your parking plan</h2>
 <section class="card campus-map-card" aria-labelledby="map-title">
 <div class="row"><h2 id="map-title">LIU Post parking map</h2><button id="map-refresh" class="secondary" type="button">Refresh map</button></div>
 <p>Availability refreshes every 15 seconds while this page is visible. Counts are administrator-reported test data, not sensor readings.</p>
@@ -41,6 +56,7 @@
 <section class="card"><h2>Weekly schedule</h2><p class="note">Times shown in the campus time zone.</p><div id="classes"></div></section>
 </div>
 <div id="admin" hidden><p>Keep reported spaces and lot status current. Saved changes apply to the next student parking request.</p><div id="lots" class="lot-grid"></div><section class="card"><h2>Recent administrator changes</h2><button id="refresh-history" class="secondary">Refresh history</button><div id="audit-history"></div></section></div>
+</div>
 </section>
-<footer>Beta release: campus map geometry is from OpenStreetMap; parking rules, counts and walking estimates are test data. Use test data only.<br><a href="/privacy">Privacy and data controls</a><br>Reported availability does not reserve a space. Refresh before traveling.</footer>
+<footer>Campus map geometry is from OpenStreetMap. Parking rules, counts and walking estimates are simulated.<br><a href="/privacy">Privacy and data controls</a><br>Reported availability does not reserve a space. Refresh before traveling.</footer>
 </main><script src="/static/campus-map.js"></script><script src="/static/app.js"></script></body></html>
