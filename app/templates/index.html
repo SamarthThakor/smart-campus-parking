@@ -3,20 +3,30 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Smart Campus Parking</title><link rel="stylesheet" href="/static/style.css"></head>
 <body><main>
-<header><div class="brand"><span class="mark">P</span> Smart Campus Parking</div><p class="eyebrow">LESS SEARCHING. MORE TIME.</p><h1>Campus parking,<br>planned around class.</h1><p>Find an open, permitted lot near your next class.</p></header>
+<header class="site-header"><div class="brand"><span class="mark" aria-hidden="true">P</span> Smart Campus Parking</div><span class="campus-label">LIU Post</span></header>
 <p id="message" role="status" aria-live="polite"></p>
-<section id="login-panel" class="card"><h2 id="auth-title">Welcome back</h2><p id="auth-help">Sign in to see your schedule and parking options.</p>
+<section id="login-panel" aria-labelledby="auth-title">
+<div class="auth-intro"><h1>Campus parking, planned around class.</h1><p>Use your permit and class schedule to find a suitable lot near your next class.</p></div>
+<div class="card auth-card"><h2 id="auth-title">Welcome back</h2><p id="auth-help">Students and administrators sign in here.</p>
 <form id="login"><label>Email<input name="email" type="email" required autocomplete="username"></label><label>Password<input name="password" type="password" required autocomplete="current-password" maxlength="128"></label><button id="auth-submit">Sign in</button></form>
-<button id="auth-switch" class="link">Create a student account</button>
-{% if demo %}<p class="note">Local demo: alex@example.test (student), jordan@example.test (admin). Password: DemoParking123! All demo locations and accounts are fictional.</p>{% endif %}</section>
+<button id="auth-switch" class="link" type="button">Create a student account</button>
+{% if demo %}<p class="note">Local demo: alex@example.test (student), jordan@example.test (admin). Password: DemoParking123! All demo locations and accounts are fictional.</p>{% endif %}</div></section>
 <section id="dashboard" hidden><div class="row"><div><p class="eyebrow" id="account"></p><h2 id="welcome">Your parking plan</h2></div><button id="logout" class="secondary">Sign out</button></div>
+<details id="profile-panel" class="card"><summary>My profile</summary>
+<p id="profile-email" class="note"></p><p class="note">Your email is your sign-in address. Email changes are not available in this release.</p>
+<div class="pair"><section aria-labelledby="profile-title"><h2 id="profile-title">Display name</h2>
+<form id="profile-form"><label>Display name<input name="display_name" maxlength="80" autocomplete="name" aria-describedby="name-help"></label><p id="name-help" class="note">Optional. Leave blank to use your email on the dashboard.</p><button>Save profile</button></form>
+<p id="profile-message" role="status" aria-live="polite"></p></section>
+<section aria-labelledby="password-title"><h2 id="password-title">Change password</h2><p class="note">Changing your password signs you out on all devices.</p>
+<form id="password-form"><label>Current password<input name="current_password" type="password" required maxlength="128" autocomplete="current-password"></label><label>New password<input name="new_password" type="password" required minlength="12" maxlength="128" autocomplete="new-password"></label><label>Confirm new password<input name="confirm_password" type="password" required minlength="12" maxlength="128" autocomplete="new-password"></label><button>Change password</button></form>
+<p id="password-message" role="status" aria-live="polite"></p></section></div></details>
 <section class="card campus-map-card" aria-labelledby="map-title">
 <div class="row"><h2 id="map-title">LIU Post parking map</h2><button id="map-refresh" class="secondary" type="button">Refresh map</button></div>
 <p>Availability refreshes every 15 seconds while this page is visible. Counts are administrator-reported test data, not sensor readings.</p>
 <p id="map-status" role="status" aria-live="polite">Loading campus map...</p>
 <div class="map-controls"><button type="button" id="map-zoom-in" aria-label="Zoom in campus map">+</button><button type="button" id="map-zoom-out" aria-label="Zoom out campus map">-</button><button type="button" id="map-reset">Reset map</button></div>
 <div id="campus-map" aria-label="Campus map with parking availability"></div>
-<p class="note">Green: open with spaces. Red: full or closed. Gray: no recent availability check. Select a marker or a lot below for details.</p>
+<p class="note">Green: recently reported spaces. Red: full or closed. Gray: availability unknown. Select a marker or lot for details.</p>
 <div id="map-details" role="status" aria-live="polite"></div><div id="map-lot-list" class="map-lot-list"></div>
 <p class="note">Map data &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>, ODbL. Campus geometry retrieved December 1, 2026. Lot A/B/C and Staff Lot are project labels assigned to mapped parking areas; capacities, permit rules and counts are fictional. <a href="https://www.liu.edu/post/map" target="_blank" rel="noopener noreferrer">Official LIU campus map</a>.</p>
 </section>

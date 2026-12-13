@@ -77,7 +77,9 @@ def login():
                     auth_sessions.c.token_hash == digest(previous)
                 )
             )
-    issue_session(row["user_id"])
+    if not issue_session(row["user_id"], row["password_hash"]):
+        session.clear()
+        return fail("Account changed. Sign in again with your current password.", 401)
     return jsonify(user_id=row["user_id"], role=row["role"], csrf_token=csrf())
 
 

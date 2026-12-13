@@ -4,12 +4,13 @@ from .http import api, body, db, fail, now
 import json
 from datetime import datetime, timezone
 from .models import lots, lot_permits, permits, lot_updates
-from .services import recommend_parking, update_lot
+from .services import count_is_current, recommend_parking, update_lot
 
 
 @api.get("/api/map/lots")
 def map_lots():
     """Authenticated, read-only availability snapshot shared by both roles."""
+    checked_at = now()
     with db().connect() as conn:
         records = []
         for row in conn.execute(select(lots).order_by(lots.c.lot_id)).mappings():
@@ -20,8 +21,9 @@ def map_lots():
             ).scalars())
             records.append({key: row[key] for key in
                             ("lot_id", "name", "capacity", "available_spaces", "status", "updated_at")}
-                           | {"accepted_permits": accepted})
-    return jsonify(lots=records, fetched_at=datetime.now(timezone.utc).isoformat(),
+                           | {"accepted_permits": accepted,
+                              "report_stale": not count_is_current(row["updated_at"], checked_at)})
+    return jsonify(lots=records, fetched_at=checked_at.astimezone(timezone.utc).isoformat(),
                    refresh_seconds=15, source="Administrator-reported demo availability")
 
 
@@ -52,7 +54,7 @@ def admin_lots():
 def lot_update(lid):
     changes = body()
     with db().begin() as conn:
-        result = update_lot(conn, lid, changes)
+        result = update_lot(conn, lid, changes, now())
         conn.execute(
             lot_updates.insert().values(
                 lot_id=lid,

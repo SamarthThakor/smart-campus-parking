@@ -10,12 +10,12 @@ from .models import users
 def register_commands(app):
     @app.cli.command("init-catalog")
     def init_catalog():
-        """Load fictional alpha lots, permits and building without demo accounts."""
+        """Initialize the demo catalog or add missing campus destinations."""
         from .seed import seed_catalog
 
         with app.extensions["db"].begin() as conn:
             seed_catalog(conn)
-        click.echo("Alpha catalog ready. Locations and availability are fictional.")
+        click.echo("Campus catalog ready. Parking counts and walking estimates are simulated.")
 
     @app.cli.command("create-admin")
     @click.option("--email", prompt=True)

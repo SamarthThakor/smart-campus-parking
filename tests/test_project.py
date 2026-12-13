@@ -1,4 +1,4 @@
-from datetime import datetime, time
+from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 import pytest
 from sqlalchemy import select
@@ -25,6 +25,7 @@ def app(tmp_path):
     engine = app.extensions["db"]
     with engine.begin() as conn:
         seed_demo(conn)
+        conn.execute(lots.update().values(updated_at=(FIXED - timedelta(minutes=5)).isoformat()))
     yield app
     engine.dispose()
 

@@ -40,12 +40,13 @@ async function refreshStudent(){
   const [data,classes] = await Promise.all([request("/api/recommendations"),request("/api/classes")]);
   campusZone=data.campus_timezone;$("campus-time").textContent="Campus time zone: "+campusZone;
   const box=$("recommendation");box.replaceChildren();
-  const reasons={no_upcoming_class:"Add a class below to get your parking recommendation.",permit_required:"Save your permit below to find eligible parking.",no_eligible_lot:"No suitable lot is available right now. Refresh later or contact campus parking."};
+  const reasons={no_upcoming_class:"Add a class below to get your parking recommendation.",permit_required:"Save your permit below to find eligible parking.",no_eligible_lot:"No suitable lot is available right now. Refresh later or contact campus parking.",outdated_availability:"There are no usable recent counts for your eligible lots. Check the map for report times and confirm availability before traveling."};
   if(!data.recommendation){box.append(element("h3","Your next parking plan"),element("p",reasons[data.reason]||"No recommendation available."));}
   else {
     const r=data.recommendation, tag=element("span","RECOMMENDED FOR YOUR NEXT CLASS");tag.className="tag";
     box.append(tag,element("h3",r.name));const metrics=element("p",r.available_spaces+" reported spaces | "+r.walking_minutes+"-minute walk");metrics.className="metrics";box.append(metrics);
     box.append(element("p",data.class_info.title+" | "+data.class_info.building_name+" | "+dateTime(data.class_info.starts_at)),element("p","Be parked by "+dateTime(r.parked_by)),element("p","Accepted permits: "+r.accepted_permits.join(", ")),element("p","Space count reported "+dateTime(r.updated_at)));
+    box.append(element("p","Park-by time = class start minus a "+r.walking_minutes+"-minute estimated walk and a "+r.arrival_buffer_minutes+"-minute arrival buffer."));
     if(data.provisional){const p=element("p","Future class: this plan is provisional. Current counts do not predict future availability; refresh before traveling.");p.className="warning";box.append(p);}
     if(r.late_arrival_warning)box.append(element("p","The suggested parking time has passed. Allow extra time."));
     if(data.alternatives.length)box.append(element("p","Other options: "+data.alternatives.map(a=>a.name+" ("+a.walking_minutes+" min, "+a.available_spaces+" spaces)").join("; ")));
@@ -71,12 +72,18 @@ async function refreshAdmin(){
     select.setAttribute("aria-label","Lot status");
     for(const state of ["open","closed"]){const option=element("option",state);option.value=state;select.append(option);}select.value=lot.status;statusLabel.append(select);form.append(statusLabel);
     form.append(element("button","Save lot"));const timestamp=element("p","Count reported: "+dateTime(lot.updated_at));timestamp.className="note";form.append(timestamp);
-    form.onsubmit=e=>{e.preventDefault();submit(form,async()=>{const changes={status:select.value};if(Number(count.value)!==lot.available_spaces)changes.available_spaces=Number(count.value);await request("/api/admin/lots/"+lot.lot_id,"PATCH",changes);message(lot.name+" saved. Student recommendations now use this update.");await refreshAdmin();});};
+    const confirmLabel=element("label","");confirmLabel.className="confirm-count";
+    const confirmed=element("input","");confirmed.type="checkbox";
+    confirmLabel.append(confirmed,element("span","Confirm this count is still accurate"));form.append(confirmLabel);
+    form.onsubmit=e=>{e.preventDefault();submit(form,async()=>{const changes={status:select.value};if(confirmed.checked||Number(count.value)!==lot.available_spaces)changes.available_spaces=Number(count.value);await request("/api/admin/lots/"+lot.lot_id,"PATCH",changes);message(lot.name+" saved. Student recommendations now use this update.");await refreshAdmin();});};
     panel.append(form);
   }
 }
 async function show(){
   const user=await request("/api/me");$("login-panel").hidden=true;$("dashboard").hidden=false;$("account").textContent=user.email;$("welcome").textContent=user.role==="admin"?"Parking administration":"Your parking plan";
+  $("profile-form").elements.display_name.value=user.display_name;
+  $("profile-email").textContent="Sign-in email: "+user.email;
+  $("account").textContent=user.display_name ? user.display_name+" | "+user.email : user.email;
   $("student").hidden=user.role!=="student";$("admin").hidden=user.role!=="admin";
   startCampusMap();
   if(user.role==="admin"){await refreshAdmin();return;}
@@ -91,6 +98,35 @@ $("login").onsubmit=e=>{e.preventDefault();submit(e.target,async()=>{const data=
 $("permit-form").onsubmit=e=>{e.preventDefault();submit(e.target,async()=>{await request("/api/me/permit","PATCH",{permit_id:Number($("permit").value)});message("Permit saved.");await refreshStudent();});};
 $("class-form").onsubmit=e=>{e.preventDefault();submit(e.target,async()=>{const data=Object.fromEntries(new FormData(e.target));data.weekday=Number(data.weekday);data.building_id=Number(data.building_id);await request(editing?"/api/classes/"+editing:"/api/classes",editing?"PATCH":"POST",data);resetClassForm();message("Class saved to your weekly schedule.");await refreshStudent();});};
 $("cancel-edit").onclick=resetClassForm;
+$("profile-form").onsubmit=e=>{
+  e.preventDefault();$("profile-message").textContent="";
+  submit(e.target,async()=>{
+    try {
+      const saved=await request("/api/me","PATCH",{display_name:e.target.elements.display_name.value});
+      e.target.elements.display_name.value=saved.display_name;
+      const email=$("profile-email").textContent.replace("Sign-in email: ","");
+      $("account").textContent=saved.display_name ? saved.display_name+" | "+email : email;
+      $("profile-message").textContent="Profile saved.";
+    } catch(error){$("profile-message").textContent=error.message;}
+  });
+};
+$("password-form").onsubmit=e=>{
+  e.preventDefault();$("password-message").textContent="";
+  submit(e.target,async()=>{
+    const fields=e.target.elements;
+    if(fields.new_password.value!==fields.confirm_password.value){$("password-message").textContent="New passwords do not match.";return;}
+    try {
+      const result=await request("/api/me/password","POST",{current_password:fields.current_password.value,new_password:fields.new_password.value});
+      // Reload discards cached private views and obtains a fresh anonymous CSRF token.
+      sessionStorage.setItem("parking-password-changed",result.message);
+      location.reload();
+    } catch(error){$("password-message").textContent=error.message;}
+    finally{e.target.reset();}
+  });
+};
+if(sessionStorage.getItem("parking-password-changed")){
+  message(sessionStorage.getItem("parking-password-changed"));sessionStorage.removeItem("parking-password-changed");
+}
 $("refresh").onclick=()=>refreshStudent().catch(report);
 $("logout").onclick=async()=>{try{await request("/api/auth/logout","POST",{});location.reload();}catch(error){report(error);}};
 (async()=>{try{csrfToken=(await request("/api/auth/csrf")).csrf_token;await show();}catch(error){if(error.status!==401)report(error);}})();
