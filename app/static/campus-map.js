@@ -60,7 +60,7 @@ function drawMapLots(stale=false){
   if(campusSelected!==null)selectMapLot(campusSelected);
 }
 async function refreshCampusMap(){
-  if(campusBusy||document.hidden)return;
+  if(campusBusy||document.hidden||$("dashboard-home").hidden)return;
   campusBusy=true;$("map-refresh").disabled=true;
   try{
     if(!campusGeometry){
