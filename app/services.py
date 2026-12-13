@@ -2,6 +2,18 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import select
 from .models import users, classes, lots, lot_permits, walks, buildings, permits
 
+MAX_REPORT_AGE = timedelta(hours=24)
+ARRIVAL_BUFFER_MINUTES = 5
+
+
+def count_is_current(updated_at, checked_at):
+    """Treat invalid, future and expired report times as unknown availability."""
+    try:
+        reported_at = datetime.fromisoformat(updated_at)
+    except (TypeError, ValueError):
+        return False
+    return reported_at.tzinfo is not None and timedelta(0) <= checked_at - reported_at < MAX_REPORT_AGE
+
 
 def get_next_class(conn, user_id, now):
     if now.tzinfo is None:
@@ -57,15 +69,20 @@ def recommend_parking(conn, user_id, now):
             lot_permits.c.permit_id == permit_id,
             walks.c.building_id == next_class["building_id"],
             lots.c.status == "open",
-            lots.c.available_spaces > 0,
         )
         .order_by(
             walks.c.walking_minutes, lots.c.available_spaces.desc(), lots.c.lot_id
         )
     )
     candidates = []
+    has_outdated_report = False
     for record in conn.execute(query).mappings():
         lot = dict(record)
+        if not count_is_current(lot["updated_at"], now):
+            has_outdated_report = True
+            continue
+        if lot["available_spaces"] == 0:
+            continue
         lot["accepted_permits"] = list(
             conn.execute(
                 select(permits.c.name)
@@ -75,10 +92,11 @@ def recommend_parking(conn, user_id, now):
             ).scalars()
         )
         parked_by = datetime.fromisoformat(next_class["starts_at"]) - timedelta(
-            minutes=lot["walking_minutes"] + 5
+            minutes=lot["walking_minutes"] + ARRIVAL_BUFFER_MINUTES
         )
         lot.update(
             permit_eligible=True,
+            arrival_buffer_minutes=ARRIVAL_BUFFER_MINUTES,
             parked_by=parked_by.isoformat(),
             late_arrival_warning=now > parked_by,
         )
@@ -86,11 +104,11 @@ def recommend_parking(conn, user_id, now):
     if candidates:
         result.update(recommendation=candidates[0], alternatives=candidates[1:3])
     else:
-        result["reason"] = "no_eligible_lot"
+        result["reason"] = "outdated_availability" if has_outdated_report else "no_eligible_lot"
     return result
 
 
-def update_lot(conn, lot_id, changes):
+def update_lot(conn, lot_id, changes, reported_at):
     current = (
         conn.execute(select(lots).where(lots.c.lot_id == lot_id)).mappings().first()
     )
@@ -106,7 +124,7 @@ def update_lot(conn, lot_id, changes):
         raise ValueError("Status must be open or closed.")
     values = dict(available_spaces=spaces, status=status)
     if "available_spaces" in changes:
-        values["updated_at"] = datetime.now(timezone.utc).isoformat()
+        values["updated_at"] = reported_at.astimezone(timezone.utc).isoformat()
     conn.execute(lots.update().where(lots.c.lot_id == lot_id).values(**values))
     return dict(
         conn.execute(select(lots).where(lots.c.lot_id == lot_id)).mappings().one()

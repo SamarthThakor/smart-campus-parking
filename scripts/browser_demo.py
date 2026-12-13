@@ -60,10 +60,10 @@ def start():
     raise RuntimeError("Server startup timed out")
 
 
-def sign_in(page, email):
+def sign_in(page, email, password="DemoParking123!"):
     page.goto(URL)
     page.get_by_label("Email", exact=True).fill(email)
-    page.get_by_label("Password", exact=True).fill("DemoParking123!")
+    page.get_by_label("Password", exact=True).fill(password)
     page.get_by_role("button", name="Sign in", exact=True).click()
     expect(page.locator("#dashboard")).to_be_visible()
 
@@ -101,6 +101,10 @@ try:
         expect(page.locator("#dashboard")).to_be_visible()
         expect(page.locator("#campus-map svg")).to_be_visible()
         expect(page.locator("#map-lot-1")).to_contain_text("10 reported spaces")
+        expect(page.locator("#map-lot-1")).to_contain_text("Count reported")
+        expect(page.locator("#building option")).to_have_text(
+            ["Library Building", "Humanities Hall", "Hillwood Commons"]
+        )
         page.get_by_label("Permit type", exact=True).select_option("1")
         page.get_by_role("button", name="Save permit", exact=True).click()
         expect(page.locator("#message")).to_have_text("Permit saved.")
@@ -114,6 +118,7 @@ try:
         form.get_by_role("button", name="Add class", exact=True).click()
         expect(page.locator("#classes")).to_contain_text("Database Systems")
         expect(page.locator("#recommendation h3")).to_have_text("Lot B")
+        expect(page.locator("#recommendation")).to_contain_text("5-minute arrival buffer")
         screenshot(page, "01-student-saved.png")
         page.locator("#recommendation").screenshot(path=str(OUT / "student-plan.png"))
         page.locator("#classes").screenshot(path=str(OUT / "saved-schedule.png"))
@@ -253,9 +258,63 @@ try:
         expect(page.locator("#map-status")).to_contain_text("Connected")
         screenshot(page,"07-beta-campus-map-mobile.png")
         screenshot(admin,"08-beta-campus-map-admin.png")
+        # Real browser profile controls use the same persisted owner record.
+        page.locator('#profile-panel summary').click()
+        profile = page.locator('#profile-form')
+        profile.get_by_label('Display name', exact=True).fill('Taylor <img src=x onerror=alert(1)>')
+        profile.get_by_role('button', name='Save profile').click()
+        expect(page.locator('#profile-message')).to_have_text('Profile saved.')
+        expect(page.locator('#account')).to_contain_text('Taylor <img')
+        assert page.locator('#account img').count() == 0
+        page.reload()
+        page.locator('#profile-panel summary').click()
+        expect(profile.get_by_label('Display name', exact=True)).to_have_value('Taylor <img src=x onerror=alert(1)>')
+        with sqlite3.connect(DB) as conn:
+            assert conn.execute('SELECT display_name FROM user WHERE email=?', ('mvp@example.test',)).fetchone()[0].startswith('Taylor <img')
+        profile.get_by_label('Display name', exact=True).fill('Taylor Student')
+        context.set_offline(True)
+        profile.get_by_role('button', name='Save profile').click()
+        expect(page.locator('#profile-message')).to_contain_text('Cannot reach')
+        expect(profile.get_by_label('Display name', exact=True)).to_have_value('Taylor Student')
+        expect(profile.get_by_role('button', name='Save profile')).to_be_enabled()
+        context.set_offline(False)
+        profile.get_by_role('button', name='Save profile').click()
+        expect(page.locator('#profile-message')).to_have_text('Profile saved.')
+        admin.locator('#profile-panel summary').click()
+        admin.locator('#profile-form').get_by_label('Display name', exact=True).fill('Parking Administrator')
+        admin.get_by_role('button', name='Save profile', exact=True).click()
+        expect(admin.locator('#profile-message')).to_have_text('Profile saved.')
+        assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
+        screenshot(page, '09-profile-student-mobile.png')
+        screenshot(admin, '10-profile-admin.png')
+        second_context = browser.new_context()
+        second_page = second_context.new_page()
+        sign_in(second_page, 'mvp@example.test')
+        password_form = page.locator('#password-form')
+        password_form.get_by_label('Current password', exact=True).fill('DemoParking123!')
+        password_form.get_by_label('New password', exact=True).fill('UpdatedParking456!')
+        password_form.get_by_label('Confirm new password', exact=True).fill('DoesNotMatch456!')
+        password_form.get_by_role('button', name='Change password').click()
+        expect(page.locator('#password-message')).to_have_text('New passwords do not match.')
+        password_form.get_by_label('Current password', exact=True).fill('wrong-password')
+        password_form.get_by_label('Confirm new password', exact=True).fill('UpdatedParking456!')
+        password_form.get_by_role('button', name='Change password').click()
+        expect(page.locator('#password-message')).to_have_text('Current password is incorrect.')
+        password_form.get_by_label('Current password', exact=True).fill('DemoParking123!')
+        password_form.get_by_label('New password', exact=True).fill('UpdatedParking456!')
+        password_form.get_by_label('Confirm new password', exact=True).fill('UpdatedParking456!')
+        password_form.get_by_role('button', name='Change password').click()
+        expect(page.locator('#login-panel')).to_be_visible()
+        expect(page.locator('#message')).to_contain_text('Password changed.')
+        second_page.reload()
+        expect(second_page.locator('#login-panel')).to_be_visible()
+        second_context.close()
+        sign_in(page, 'mvp@example.test', 'UpdatedParking456!')
+        expect(page.locator('#account')).to_contain_text('Taylor Student')
+        expect(admin.locator('#dashboard')).to_be_visible()
         delete_form = page.locator("#delete-account")
         delete_form.get_by_label("Confirm your password to delete your account").fill(
-            "DemoParking123!"
+            "UpdatedParking456!"
         )
         delete_form.get_by_role("button", name="Delete my account").click()
         expect(page.locator("#login-panel")).to_be_visible()
@@ -306,6 +365,18 @@ try:
                 "student map automatically reflects administrator save",
                 "map details include report timestamp",
                 "map outage preserves last-known availability and recovers",
+                "profile saves and persists in SQLite after reload",
+                "profile name renders markup as text",
+                "offline profile save preserves input and recovers",
+                "administrator profile editing",
+                "mobile profile without overflow",
+                "password confirmation mismatch rejected",
+                "incorrect current password rejected",
+                "password change signs out current and second browser sessions",
+                "new password login retains display name",
+                "lot buttons show the original report time",
+                "class form offers three campus destinations",
+                "parking recommendation explains the arrival buffer",
             ],
             "schema_revision": revision,
             "saved_class_before_deletion": list(row),

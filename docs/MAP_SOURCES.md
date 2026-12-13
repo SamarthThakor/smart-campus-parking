@@ -16,3 +16,8 @@ Demo assignment (not official lot names, permit restrictions or measured capacit
 Positions are arithmetic centers of the mapped polygon vertices. They are for orientation, not turn-by-turn navigation. Existing database latitude/longitude fields remain legacy demo values; the map uses the explicitly sourced display coordinates in this dataset. Recommendations still use the stored illustrative walking estimates, not geodesic routing.
 
 Availability is the current administrator-maintained project database value. Fifteen-second polling is near-real-time delivery of those reports, not measured physical occupancy. Each lot shows the original report time separately from the latest fetch time. Historical reports can be old even when the server is connected. Hidden tabs pause polling; network failures preserve and mark last-known values.
+
+The MS6 catalog adds Humanities Hall (OSM way 590272188) and Hillwood Commons
+(way 590272192). The new points are averages of the corresponding mapped
+footprint vertices. The lot-to-building walking times are illustrative course
+data. At 24 hours a count expires and cannot support a recommendation.

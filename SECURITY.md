@@ -1,4 +1,4 @@
-# Alpha security and privacy
+# Security and privacy
 
 ## Implemented defenses
 
@@ -51,7 +51,7 @@ Administrator audit history is retained for the alpha. Host access logs are
 outside the application's HMAC storage policy and need separate retention rules.
 Never record real student schedules or university passwords in the alpha demo.
 
-The app has no real map/geolocation, official university parking integration,
+The map uses self-hosted OpenStreetMap geometry and manual test counts. The app has no GPS tracking, official university parking integration,
 payment processing, fines, or reservations. The browser disables geolocation.
 Only a single deployment instance with a persistent SQLite disk is supported;
 multi-instance deployment needs a shared database and migration coordination.
@@ -62,3 +62,10 @@ multi-instance deployment needs a shared database and migration coordination.
 - Flask configuration: https://flask.palletsprojects.com/en/stable/config/
 - Render Flask deployment: https://render.com/docs/deploy-flask
 - Persistent storage: https://render.com/docs/disks
+
+## MS6 profile controls
+
+Display-name updates are owner-only, CSRF-protected and safely rendered as text.
+Password changes verify the current password with persistent throttling; hash
+replacement and revocation of all owner sessions commit atomically. Email and
+role changes are rejected. See docs/PROFILE_EDITING.md for limits and tests.

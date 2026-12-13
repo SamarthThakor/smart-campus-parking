@@ -4,9 +4,36 @@ from werkzeug.security import generate_password_hash
 from .models import permits, users, buildings, classes, lots, lot_permits, walks
 
 
+def add_campus_destinations(conn):
+    """Extend the course catalog without changing existing classes or lot counts."""
+    destinations = [
+        ("Humanities Hall", 40.818567, -73.597453, (8, 7, 7, 6)),
+        ("Hillwood Commons", 40.817615, -73.596238, (4, 8, 2, 10)),
+    ]
+    lot_ids = set(conn.execute(select(lots.c.lot_id)).scalars())
+    for name, latitude, longitude, estimates in destinations:
+        building_id = conn.execute(
+            select(buildings.c.building_id).where(buildings.c.name == name)
+        ).scalar()
+        if building_id is None:
+            result = conn.execute(buildings.insert().values(
+                name=name, latitude=latitude, longitude=longitude,
+            ))
+            building_id = result.inserted_primary_key[0]
+        existing = set(conn.execute(
+            select(walks.c.lot_id).where(walks.c.building_id == building_id)
+        ).scalars())
+        for lot_id, minutes in enumerate(estimates, start=1):
+            if lot_id in lot_ids and lot_id not in existing:
+                conn.execute(walks.insert().values(
+                    lot_id=lot_id, building_id=building_id, walking_minutes=minutes,
+                ))
+
+
 def seed_catalog(conn):
     """Fictional alpha locations only. Never creates accounts or resets data."""
     if conn.execute(select(permits.c.permit_id).limit(1)).first():
+        add_campus_destinations(conn)
         return
     conn.execute(
         permits.insert(),
@@ -49,6 +76,7 @@ def seed_catalog(conn):
             for i, v in [(1, 8), (2, 5), (3, 2), (4, 1)]
         ],
     )
+    add_campus_destinations(conn)
 
 
 def seed_demo(conn):

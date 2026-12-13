@@ -24,6 +24,7 @@ users = Table(
     metadata,
     Column("user_id", Integer, primary_key=True),
     Column("email", String(255), nullable=False, unique=True),
+    Column("display_name", String(80), nullable=False, server_default=""),
     Column("password_hash", String(255), nullable=False),
     Column("role", String(10), nullable=False),
     Column("permit_id", Integer, ForeignKey("permit_type.permit_id")),

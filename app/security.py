@@ -6,7 +6,7 @@ import secrets
 import time
 
 from flask import current_app, g, request, session
-from sqlalchemy import select
+from sqlalchemy import select, literal
 from sqlalchemy.exc import IntegrityError
 
 from .http import api, db, fail
@@ -88,22 +88,27 @@ def throttle(email):
     return None
 
 
-def issue_session(user_id):
+def issue_session(user_id, verified_password_hash):
     token = secrets.token_urlsafe(32)
     with db().begin() as conn:
         conn.execute(
             auth_sessions.delete().where(auth_sessions.c.expires_at <= epoch())
         )
-        conn.execute(
-            auth_sessions.insert().values(
-                token_hash=digest(token),
-                user_id=user_id,
-                expires_at=epoch() + current_app.config["SESSION_SECONDS"],
-            )
-        )
+        # Check the verified credential in the same atomic statement as issuance.
+        # A concurrent password change either blocks issuance or revokes this row.
+        result = conn.execute(auth_sessions.insert().from_select(
+            ["token_hash", "user_id", "expires_at"],
+            select(literal(digest(token)), users.c.user_id,
+                   literal(epoch() + current_app.config["SESSION_SECONDS"]))
+            .where(users.c.user_id == user_id,
+                   users.c.password_hash == verified_password_hash),
+        ))
+        if result.rowcount != 1:
+            return False
     session.clear()
     session.permanent = True
     session["auth_token"] = token
+    return True
 
 
 @api.before_request

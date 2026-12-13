@@ -1,9 +1,10 @@
-from flask import current_app, g, jsonify, request, session
+import unicodedata
+from flask import g, jsonify, session
 from sqlalchemy import select
-from .http import api, body, db, fail, now
+from .http import api, body, db, fail
 from .models import users, permits, buildings
 from .models import classes, auth_sessions
-from werkzeug.security import check_password_hash
+from werkzeug.security import check_password_hash, generate_password_hash
 from .security import throttle
 
 
@@ -12,9 +13,55 @@ def me():
     return jsonify(
         user_id=g.user["user_id"],
         email=g.user["email"],
+        display_name=g.user["display_name"],
         role=g.user["role"],
         permit_id=g.user["permit_id"],
     )
+
+
+@api.patch("/api/me")
+def update_profile():
+    data = body()
+    name = data.get("display_name")
+    if set(data) != {"display_name"} or not isinstance(name, str):
+        raise ValueError("Only a display name can be changed here.")
+    name = name.strip()
+    if len(name) > 80 or any(unicodedata.category(c).startswith("C") for c in name):
+        raise ValueError("Display name must be at most 80 characters with no control characters.")
+    with db().begin() as conn:
+        conn.execute(users.update().where(users.c.user_id == g.user["user_id"]).values(display_name=name))
+    return jsonify(display_name=name)
+
+
+@api.post("/api/me/password")
+def change_password():
+    data = body()
+    current, new = data.get("current_password"), data.get("new_password")
+    if set(data) != {"current_password", "new_password"}:
+        raise ValueError("Provide your current and new passwords only.")
+    if not isinstance(current, str) or not 1 <= len(current) <= 128:
+        raise ValueError("Enter your current password.")
+    if not isinstance(new, str) or not 12 <= len(new) <= 128:
+        raise ValueError("New password must contain 12 to 128 characters.")
+    limited = throttle(g.user["email"])
+    if limited:
+        return limited
+    if not check_password_hash(g.user["password_hash"], current):
+        return fail("Current password is incorrect.", 401)
+    if new == current:
+        raise ValueError("Choose a password different from your current password.")
+    password_hash = generate_password_hash(new)
+    with db().begin() as conn:
+        # Reject a competing password change instead of overwriting it with stale proof.
+        result = conn.execute(users.update().where(
+            users.c.user_id == g.user["user_id"],
+            users.c.password_hash == g.user["password_hash"],
+        ).values(password_hash=password_hash))
+        if result.rowcount != 1:
+            return fail("Account changed. Sign in again before changing your password.", 409)
+        conn.execute(auth_sessions.delete().where(auth_sessions.c.user_id == g.user["user_id"]))
+    session.clear()
+    return jsonify(message="Password changed. Sign in again with your new password.")
 
 
 @api.patch("/api/me/permit")
@@ -47,7 +94,7 @@ def export_data():
             ).mappings()
         ]
     response = jsonify(
-        account={key: g.user[key] for key in ("user_id", "email", "role", "permit_id")},
+        account={key: g.user[key] for key in ("user_id", "email", "display_name", "role", "permit_id")},
         classes=schedule,
     )
     response.headers["Content-Disposition"] = (
