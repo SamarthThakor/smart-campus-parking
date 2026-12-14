@@ -2,8 +2,12 @@
 
 .danger{background:#8b3030;border-color:#8b3030}.danger:hover{background:#6d2222}#audit-history{overflow-wrap:anywhere}a{color:#205c49}
 .campus-map-card {margin:1.5rem 0}
-#campus-map {width:100%; max-height:580px; overflow:hidden; background:#eef3e8; border:1px solid #c7d3d0; border-radius:12px}
+.map-frame {position:relative}
+#campus-map {width:100%; min-height:180px;max-height:580px; overflow:hidden; background:#eef3e8; border:1px solid #c7d3d0; border-radius:12px}
 #campus-map svg {display:block;width:100%;height:clamp(320px,55vw,580px)}
+#campus-map:focus-visible {outline:3px solid #c39741;outline-offset:3px}
+#campus-map.map-zoomed {touch-action:none;cursor:grab;user-select:none}
+#campus-map.map-zoomed:active {cursor:grabbing}
 .map-green {fill:#d7e7c8;stroke:#bfd5ae;stroke-width:1}
 .map-parking {fill:#dce4ed;stroke:#acbdcf;stroke-width:1.5}
 .map-building {fill:#c6c9cd;stroke:#8c979c;stroke-width:1.2}
@@ -14,8 +18,15 @@
 .map-marker circle {stroke:white;stroke-width:3}
 .map-available {fill:#08775f}.map-unavailable {fill:#ac3434}.map-stale {fill:#617079}
 .map-count {fill:#fff;font-size:18px;font-weight:800;pointer-events:none}
-.map-controls {display:flex;gap:.5rem;margin:.6rem 0}
-.map-controls button {width:auto;min-width:44px}
+.map-controls {position:absolute;right:12px;bottom:12px;display:flex;gap:4px;padding:4px;background:white;border:1px solid #c7d3d0;border-radius:9px;box-shadow:0 4px 12px #163d3526}
+.map-controls button {width:auto;min-width:44px;padding:7px 10px}
+.map-controls button:disabled {cursor:default}
+.directions-link {display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border:1px solid #205c49;border-radius:7px;font-weight:700;text-decoration:none}
+.directions-link:hover {background:#e8f1eb;text-decoration:underline}
+.profile-data {margin-top:24px;padding-top:20px;border-top:1px solid #d7e1da;max-width:500px}
+.schedule-grid {display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.recommendation-heading h3 {margin:0}
+@media(max-width:650px){.schedule-grid{grid-template-columns:1fr;gap:0}}
 .map-lot-list {display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:.6rem;margin-top:1rem}
 .map-lot-list button {font-size:.85rem;text-align:left}
 #map-status {font-size:.9rem}#map-details:empty {display:none}

@@ -1,14 +1,14 @@
 from datetime import datetime, time, timezone
 from sqlalchemy import select
 from werkzeug.security import generate_password_hash
-from .models import permits, users, buildings, classes, lots, lot_permits, walks
+from .models import permits, users, buildings, classes, lots, lot_permits, walks, UNREPORTED_AT
 
 
 def add_campus_destinations(conn):
     """Extend the course catalog without changing existing classes or lot counts."""
     destinations = [
-        ("Humanities Hall", 40.818567, -73.597453, (8, 7, 7, 6)),
-        ("Hillwood Commons", 40.817615, -73.596238, (4, 8, 2, 10)),
+        ("Humanities Hall", 40.818567, -73.597453, (8, 7, 7, 6, 6, 12)),
+        ("Hillwood Commons", 40.817615, -73.596238, (4, 8, 2, 10, 3, 12)),
     ]
     lot_ids = set(conn.execute(select(lots.c.lot_id)).scalars())
     for name, latitude, longitude, estimates in destinations:
@@ -30,9 +30,36 @@ def add_campus_destinations(conn):
                 ))
 
 
+def extend_parking_catalog(conn):
+    """Add demonstration lots without resetting previously reported availability."""
+    conn.execute(lots.update().where(
+        lots.c.lot_id == 4, lots.c.name == "Staff Lot",
+    ).values(name="Staff Parking A"))
+    additional_lots = [
+        (5, "Lot D", 40, 40.816774, -73.596420, 1, 9),
+        (6, "Staff Parking B", 25, 40.821586, -73.590856, 2, 12),
+    ]
+    for lot_id, name, capacity, latitude, longitude, permit_id, library_minutes in additional_lots:
+        existing = conn.execute(select(lots.c.name).where(lots.c.lot_id == lot_id)).scalar()
+        if existing is not None:
+            if existing != name:
+                raise ValueError(f"Parking catalog ID {lot_id} is already in use.")
+            continue
+        conn.execute(lots.insert().values(
+            lot_id=lot_id, name=name, capacity=capacity, available_spaces=0,
+            status="open", latitude=latitude, longitude=longitude,
+            updated_at=UNREPORTED_AT,
+        ))
+        conn.execute(lot_permits.insert().values(lot_id=lot_id, permit_id=permit_id))
+        conn.execute(walks.insert().values(
+            lot_id=lot_id, building_id=1, walking_minutes=library_minutes,
+        ))
+
+
 def seed_catalog(conn):
-    """Fictional alpha locations only. Never creates accounts or resets data."""
+    """Initialize the demo catalog and add missing destinations or lots."""
     if conn.execute(select(permits.c.permit_id).limit(1)).first():
+        extend_parking_catalog(conn)
         add_campus_destinations(conn)
         return
     conn.execute(
@@ -61,7 +88,7 @@ def seed_catalog(conn):
                 (1, "Lot A", 60, 10, "open"),
                 (2, "Lot B", 50, 18, "open"),
                 (3, "Lot C", 40, 20, "closed"),
-                (4, "Staff Lot", 20, 10, "open"),
+                (4, "Staff Parking A", 20, 10, "open"),
             ]
         ],
     )
@@ -76,6 +103,7 @@ def seed_catalog(conn):
             for i, v in [(1, 8), (2, 5), (3, 2), (4, 1)]
         ],
     )
+    extend_parking_catalog(conn)
     add_campus_destinations(conn)
 
 

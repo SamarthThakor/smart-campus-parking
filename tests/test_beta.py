@@ -67,7 +67,7 @@ def test_map_requires_login_and_has_no_personal_data(app):
     assert response.status_code == 200
     assert response.headers["Cache-Control"] == "no-store"
     assert response.json["refresh_seconds"] == 15
-    assert len(response.json["lots"]) == 4
+    assert len(response.json["lots"]) == 6
     assert "email" not in response.text and "password" not in response.text
     assert "Administrator-reported" in response.json["source"]
 
@@ -88,7 +88,7 @@ def test_map_geometry_is_local_and_documents_real_source(app):
     data = response.json
     assert data["source"] == "OpenStreetMap contributors"
     assert data["license"] == "ODbL 1.0"
-    assert len(data["lots"]) == 4
+    assert len(data["lots"]) == 6
     assert len(data["features"]) > 100
     for lot in data["lots"].values():
         assert 40.8145 < lot["latitude"] < 40.824

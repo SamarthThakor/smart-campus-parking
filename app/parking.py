@@ -3,7 +3,7 @@ from sqlalchemy import select
 from .http import api, body, db, fail, now
 import json
 from datetime import datetime, timezone
-from .models import lots, lot_permits, permits, lot_updates
+from .models import lots, lot_permits, permits, lot_updates, UNREPORTED_AT
 from .services import count_is_current, recommend_parking, update_lot
 
 
@@ -22,6 +22,7 @@ def map_lots():
             records.append({key: row[key] for key in
                             ("lot_id", "name", "capacity", "available_spaces", "status", "updated_at")}
                            | {"accepted_permits": accepted,
+                              "has_report": row["updated_at"] != UNREPORTED_AT,
                               "report_stale": not count_is_current(row["updated_at"], checked_at)})
     return jsonify(lots=records, fetched_at=checked_at.astimezone(timezone.utc).isoformat(),
                    refresh_seconds=15, source="Administrator-reported demo availability")
@@ -39,6 +40,7 @@ def admin_lots():
         records = []
         for row in conn.execute(select(lots).order_by(lots.c.lot_id)).mappings():
             row = dict(row)
+            row["has_report"] = row["updated_at"] != UNREPORTED_AT
             row["permit_ids"] = list(
                 conn.execute(
                     select(lot_permits.c.permit_id).where(

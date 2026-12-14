@@ -13,6 +13,7 @@ from sqlalchemy import (
 )
 
 metadata = MetaData()
+UNREPORTED_AT = "1970-01-01T00:00:00+00:00"
 permits = Table(
     "permit_type",
     metadata,

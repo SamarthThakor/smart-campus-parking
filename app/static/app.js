@@ -39,9 +39,18 @@ function resetClassForm(){editing=null;$("class-form").reset();$("class-form-tit
 async function refreshStudent(){
   const [data,classes] = await Promise.all([request("/api/recommendations"),request("/api/classes")]);
   campusZone=data.campus_timezone;$("campus-time").textContent="Campus time zone: "+campusZone;
+  setRecommendedMapLot(data.recommendation?.lot_id ?? null);
   const box=$("recommendation");box.replaceChildren();
-  const reasons={no_upcoming_class:"Add a class below to get your parking recommendation.",permit_required:"Save your permit below to find eligible parking.",no_eligible_lot:"No suitable lot is available right now. Refresh later or contact campus parking.",outdated_availability:"There are no usable recent counts for your eligible lots. Check the map for report times and confirm availability before traveling."};
-  if(!data.recommendation){box.append(element("h3","Your next parking plan"),element("p",reasons[data.reason]||"No recommendation available."));}
+  const reasons={no_upcoming_class:"Add a class to get your parking recommendation.",permit_required:"Save your permit below to find eligible parking.",no_eligible_lot:"No suitable lot is available right now. Refresh later or contact campus parking.",outdated_availability:"There are no usable recent counts for your eligible lots. Check the map for report times and confirm availability before traveling."};
+  if(!data.recommendation){
+    box.append(element("h3","Your next parking plan"),element("p",reasons[data.reason]||"No recommendation available."));
+    if(data.reason==="no_upcoming_class"){
+      const scheduleButton=element("button","Open class schedule");
+      scheduleButton.type="button";
+      scheduleButton.onclick=()=>showAccountView("schedule");
+      box.append(scheduleButton);
+    }
+  }
   else {
     const r=data.recommendation, tag=element("span","RECOMMENDED FOR YOUR NEXT CLASS");tag.className="tag";
     box.append(tag,element("h3",r.name));const metrics=element("p",r.available_spaces+" reported spaces | "+r.walking_minutes+"-minute walk");metrics.className="metrics";box.append(metrics);
@@ -71,7 +80,7 @@ async function refreshAdmin(){
     const statusLabel=element("label","Lot status"),select=element("select","");
     select.setAttribute("aria-label","Lot status");
     for(const state of ["open","closed"]){const option=element("option",state);option.value=state;select.append(option);}select.value=lot.status;statusLabel.append(select);form.append(statusLabel);
-    form.append(element("button","Save lot"));const timestamp=element("p","Count reported: "+dateTime(lot.updated_at));timestamp.className="note";form.append(timestamp);
+    form.append(element("button","Save lot"));const timestamp=element("p",mapReportTime(lot));timestamp.className="note";form.append(timestamp);
     const confirmLabel=element("label","");confirmLabel.className="confirm-count";
     const confirmed=element("input","");confirmed.type="checkbox";
     confirmLabel.append(confirmed,element("span","Confirm this count is still accurate"));form.append(confirmLabel);
@@ -90,6 +99,10 @@ async function show(){
   $("profile-email").textContent="Sign-in email: "+user.email;
   $("account").textContent=user.display_name ? user.display_name+" | "+user.email : user.email;
   $("student").hidden=user.role!=="student";$("admin").hidden=user.role!=="admin";
+  $("student-permit").hidden=user.role!=="student";
+  $("student-account-data").hidden=user.role!=="student";
+  $("go-schedule").hidden=user.role!=="student";
+  $("go-history").hidden=user.role!=="admin";
   startCampusMap();
   if(user.role==="admin"){await refreshAdmin();return;}
   const [permits,buildings]=await Promise.all([request("/api/permits"),request("/api/buildings")]);
@@ -104,22 +117,33 @@ $("permit-form").onsubmit=e=>{e.preventDefault();submit(e.target,async()=>{await
 $("class-form").onsubmit=e=>{e.preventDefault();submit(e.target,async()=>{const data=Object.fromEntries(new FormData(e.target));data.weekday=Number(data.weekday);data.building_id=Number(data.building_id);await request(editing?"/api/classes/"+editing:"/api/classes",editing?"PATCH":"POST",data);resetClassForm();message("Class saved to your weekly schedule.");await refreshStudent();});};
 $("cancel-edit").onclick=resetClassForm;
 const accountMenu=$("account-menu");
-function showAccountView(profile){
-  const returning= $("dashboard-home").hidden && !profile;
+const accountViews={
+  dashboard:["dashboard-home","welcome"],
+  profile:["profile-panel","profile-heading"],
+  schedule:["schedule-panel","schedule-heading"],
+  history:["history-panel","history-heading"],
+};
+function showAccountView(view){
+  if($("go-"+view).hidden)return;
+  const returning=$("dashboard-home").hidden && view==="dashboard";
   accountMenu.open=false;
-  if(!profile){
+  if(view!=="profile"){
     $("password-form").reset();
+    $("delete-account").reset();
     $("password-message").textContent="";
   }
-  $("dashboard-home").hidden=profile;
-  $("profile-panel").hidden=!profile;
-  $(profile?"go-dashboard":"go-profile").removeAttribute("aria-current");
-  $(profile?"go-profile":"go-dashboard").setAttribute("aria-current","page");
-  $(profile?"profile-heading":"welcome").focus();
+  for(const [name,[panel]] of Object.entries(accountViews)){
+    $(panel).hidden=name!==view;
+    if(name===view)$("go-"+name).setAttribute("aria-current","page");
+    else $("go-"+name).removeAttribute("aria-current");
+  }
+  $(accountViews[view][1]).focus();
   if(returning)refreshCampusMap();
+  if(view==="history")refreshHistory();
 }
-$("go-profile").onclick=()=>showAccountView(true);
-$("go-dashboard").onclick=()=>showAccountView(false);
+for(const view of Object.keys(accountViews)){
+  $("go-"+view).onclick=()=>showAccountView(view);
+}
 document.addEventListener("click",event=>{
   if(accountMenu.open&&!accountMenu.contains(event.target))accountMenu.open=false;
 });
@@ -171,11 +195,20 @@ $("delete-account").onsubmit = e => {
     location.reload();
   });
 };
-$("refresh-history").onclick = async () => {
+async function refreshHistory(){
+  const button=$("refresh-history");
+  if(button.disabled)return;
+  button.disabled=true;
+  $("history-status").textContent="";
   try {
     const rows = await request("/api/admin/history");
     const box = $("audit-history"); box.replaceChildren();
     if (!rows.length) box.append(element("p", "No administrator changes recorded."));
     for (const row of rows) box.append(element("p", dateTime(row.changed_at) + " | Lot " + row.lot_id + " | Administrator " + row.actor_id + " | " + JSON.stringify(row.changes)));
-  } catch (error) { report(error); }
-};
+  } catch (error) {
+    $("history-status").textContent=error.message;
+  } finally {
+    button.disabled=false;
+  }
+}
+$("refresh-history").onclick=refreshHistory;
