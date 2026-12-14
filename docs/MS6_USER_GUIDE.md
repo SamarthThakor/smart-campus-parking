@@ -10,23 +10,25 @@ The app helps LIU Post students choose a parking lot based on their permit and n
 
 1. Open the website. Use the same sign-in form for a student or administrator account. Choose **Create a student account** to create a new student account with a test email and a unique password of at least 12 characters.
 2. As a student, open **Your parking permit**, choose a permit, and select **Save permit**.
-3. Under **Add a class**, enter the class name, weekday, building, start time and end time. The MS6 catalog includes Library Building, Humanities Hall and Hillwood Commons. Select **Add class**. The end time must be later than the start time. The schedule repeats weekly in Eastern time.
+3. Open **Account > Class schedule**. Under **Add a class**, enter the class name, weekday, building, start time and end time. Choose Library Building, Humanities Hall or Hillwood Commons. Select **Add class**. The end time must be later than the start time. The schedule repeats weekly in Eastern time.
 4. Read your recommendation for the next class. **Be parked by** subtracts the estimated walk and a five-minute arrival buffer from class start. For a 10:00 a.m. class with a two-minute walk, it suggests 9:53 a.m. Alternatives appear when other eligible lots have recent reports of open spaces. An estimate does not reserve a space.
 5. Use **Edit** or **Delete** beside a class in **Weekly schedule**. Use **Refresh parking** to update the recommendation.
 
 ## Campus map and profiles
 
-Each lot button shows when its count was reported. Select a marker or lot button for details. Green means recently reported spaces. Red means full or closed. Gray means availability is unknown. A report expires after 24 hours and drops out of recommendations. **Refresh map** checks for reports immediately. The visible map checks every 15 seconds. Parking counts and walking times are simulated.
+The map appears below the student's parking recommendation. Each lot shows when its count was reported. Green means recently reported spaces, red means full or closed, and gray means unknown. Reports expire after 24 hours. Use the bottom-right controls to zoom or reset. When zoomed in, drag, scroll, or use the arrow keys with the map focused.
+
+Select a lot and use **Directions** to open Google Maps. The link defaults to the recommended lot or LIU Post when no lot is selected. The map includes Lot D, Staff Parking A and Staff Parking B. Parking positions are approximate. New lots show unknown availability until an administrator confirms a count.
 
 Open **Account** in the top-right corner and choose **My profile** to edit or clear your display name. Select **Save profile** to keep the change. Your sign-in email is read-only. To change your password, enter your current password and the new password twice. The new password must be different and contain 12–128 characters. After success, sign in again with your new password. Existing sessions for that account expire immediately. Use **Account > Dashboard** to return to your student or administrator home screen, or **Account > Sign out** to end your session.
 
-Students can use **Your data** to download their own account and class information as a JSON file, or to permanently delete the account after confirming the password. JSON is a plain-text format that other programs can read.
+Students can use **My profile > Your data** to download their account and class information as a JSON file or permanently delete their account after confirming the password. JSON is a plain-text format that other programs can read.
 
 ## Administrator workflow
 
 1. Sign in with the administrator account. Administrator accounts are provided by the project team.
 2. Find the lot card. Enter **Reported spaces** from zero up to the lot's capacity and select **open** or **closed**.
-3. If you verified an unchanged count, select **Confirm this count is still accurate** before saving. Select **Save lot** and look for the confirmation. Choose **Refresh history** to see recent changes.
+3. If you verified an unchanged count, select **Confirm this count is still accurate** before saving. Select **Save lot** and look for the confirmation. Open **Account > History** to view **Recent administrator changes** and use **Refresh** to load the latest entries.
 4. For a demonstration, record the original count and status. Compare the student map using a separate browser session, then restore the original values. Setting a lot to closed makes recommendations omit it.
 
 ## Troubleshooting

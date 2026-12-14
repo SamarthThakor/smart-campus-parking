@@ -11,7 +11,9 @@ Demo assignment (not official lot names, permit restrictions or measured capacit
 | Lot A | https://www.openstreetmap.org/way/590911769 | South of Hillwood Commons |
 | Lot B | https://www.openstreetmap.org/way/590911777 | Near B. Davis Schwartz Library |
 | Lot C | https://www.openstreetmap.org/way/590911773 | East of Hillwood Commons |
-| Staff Lot | https://www.openstreetmap.org/way/590911778 | North campus parking |
+| Staff Parking A | https://www.openstreetmap.org/way/590911778 | North campus parking |
+| Lot D | https://www.openstreetmap.org/way/590911775 | Southwest of Hillwood Commons |
+| Staff Parking B | https://www.openstreetmap.org/way/590911780 | Northeast campus parking |
 
 Positions are arithmetic centers of the mapped polygon vertices. They are for orientation, not turn-by-turn navigation. Existing database latitude/longitude fields remain legacy demo values; the map uses the explicitly sourced display coordinates in this dataset. Recommendations still use the stored illustrative walking estimates, not geodesic routing.
 
@@ -21,3 +23,7 @@ The MS6 catalog adds Humanities Hall (OSM way 590272188) and Hillwood Commons
 (way 590272192). The new points are averages of the corresponding mapped
 footprint vertices. The lot-to-building walking times are illustrative course
 data. At 24 hours a count expires and cannot support a recommendation.
+
+The directions button opens [Google Maps directions](https://developers.google.com/maps/documentation/urls/get-started)
+at the selected or recommended lot's approximate coordinates. The app passes
+only the destination and travel mode. Google Maps handles the route.

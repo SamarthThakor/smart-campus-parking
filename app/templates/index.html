@@ -12,6 +12,8 @@
       <p id="account" class="account-name"></p>
       <button id="go-profile" type="button">My profile</button>
       <button id="go-dashboard" type="button" aria-current="page">Dashboard</button>
+      <button id="go-schedule" type="button" hidden>Class schedule</button>
+      <button id="go-history" type="button" hidden>History</button>
       <button id="logout" type="button">Sign out</button>
     </nav>
   </details>
@@ -32,30 +34,46 @@
 <p id="profile-message" role="status" aria-live="polite"></p></section>
 <section aria-labelledby="password-title"><h3 id="password-title">Change password</h3><p class="note">Changing your password signs you out on all devices.</p>
 <form id="password-form"><label>Current password<input name="current_password" type="password" required maxlength="128" autocomplete="current-password"></label><label>New password<input name="new_password" type="password" required minlength="12" maxlength="128" autocomplete="new-password"></label><label>Confirm new password<input name="confirm_password" type="password" required minlength="12" maxlength="128" autocomplete="new-password"></label><button>Change password</button></form>
-<p id="password-message" role="status" aria-live="polite"></p></section></div></section>
+<p id="password-message" role="status" aria-live="polite"></p></section></div>
+<section id="student-account-data" class="profile-data" aria-labelledby="account-data-heading" hidden>
+<h3 id="account-data-heading">Your data</h3>
+<p><a href="/api/me/export">Download my data (JSON)</a></p>
+<p>Deleting your student account also deletes your saved classes and permit choice.</p>
+<form id="delete-account"><label>Confirm your password to delete your account<input name="password" type="password" required autocomplete="current-password" maxlength="128"></label><button class="danger">Delete my account</button></form>
+</section></section>
+<section id="schedule-panel" hidden aria-labelledby="schedule-heading">
+<h2 id="schedule-heading" tabindex="-1">Class schedule</h2>
+<div class="schedule-grid">
+<section class="card"><h3 id="class-form-title">Add a class</h3><form id="class-form"><label>Class name<input name="title" required maxlength="100"></label><div class="pair"><label>Day<select name="weekday" aria-label="Day"><option value="0">Monday</option><option value="1">Tuesday</option><option value="2">Wednesday</option><option value="3">Thursday</option><option value="4">Friday</option><option value="5">Saturday</option><option value="6">Sunday</option></select></label><label>Building<select name="building_id" id="building" aria-label="Building" required></select></label></div><div class="pair"><label>Start time<input name="start_time" type="time" required></label><label>End time<input name="end_time" type="time" required></label></div><div class="row"><button id="class-save">Add class</button><button id="cancel-edit" type="button" class="secondary" hidden>Cancel edit</button></div></form></section>
+<section class="card"><h3>Weekly schedule</h3><p class="note">Times shown in the campus time zone.</p><div id="classes"></div></section>
+</div></section>
+<section id="history-panel" class="card" hidden aria-labelledby="history-heading">
+<div class="row"><h2 id="history-heading" tabindex="-1">Recent administrator changes</h2><button id="refresh-history" class="secondary" type="button">Refresh</button></div>
+<p id="history-status" role="status" aria-live="polite"></p><div id="audit-history"></div>
+</section>
 <div id="dashboard-home">
 <h2 id="welcome" tabindex="-1">Your parking plan</h2>
+<div id="student" hidden>
+<div class="row recommendation-heading"><h3>Parking recommendation</h3><button id="refresh" class="secondary" type="button">Refresh parking</button></div>
+<article id="recommendation" class="card recommendation"></article>
+</div>
 <section class="card campus-map-card" aria-labelledby="map-title">
 <div class="row"><h2 id="map-title">LIU Post parking map</h2><button id="map-refresh" class="secondary" type="button">Refresh map</button></div>
 <p>Availability refreshes every 15 seconds while this page is visible. Counts are administrator-reported test data, not sensor readings.</p>
 <p id="map-status" role="status" aria-live="polite">Loading campus map...</p>
-<div class="map-controls"><button type="button" id="map-zoom-in" aria-label="Zoom in campus map">+</button><button type="button" id="map-zoom-out" aria-label="Zoom out campus map">-</button><button type="button" id="map-reset">Reset map</button></div>
-<div id="campus-map" aria-label="Campus map with parking availability"></div>
-<p class="note">Green: recently reported spaces. Red: full or closed. Gray: availability unknown. Select a marker or lot for details.</p>
-<div id="map-details" role="status" aria-live="polite"></div><div id="map-lot-list" class="map-lot-list"></div>
-<p class="note">Map data &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>, ODbL. Campus geometry retrieved December 1, 2026. Lot A/B/C and Staff Lot are project labels assigned to mapped parking areas; capacities, permit rules and counts are fictional. <a href="https://www.liu.edu/post/map" target="_blank" rel="noopener noreferrer">Official LIU campus map</a>.</p>
-</section>
-<div id="student" hidden>
-<div class="row"><p id="campus-time">Class times use the campus time zone.</p><button id="refresh" class="secondary">Refresh parking</button></div>
-<article id="recommendation" class="card recommendation"></article>
-<div class="student-grid"><section class="card"><h2>Your parking permit</h2><form id="permit-form"><label>Permit type<select id="permit" aria-label="Permit type" required></select></label><button>Save permit</button></form><p class="note">Only lots accepting your permit are recommended.</p></section>
-<section class="card"><h2 id="class-form-title">Add a class</h2><form id="class-form"><label>Class name<input name="title" required maxlength="100"></label><div class="pair"><label>Day<select name="weekday" aria-label="Day"><option value="0">Monday</option><option value="1">Tuesday</option><option value="2">Wednesday</option><option value="3">Thursday</option><option value="4">Friday</option><option value="5">Saturday</option><option value="6">Sunday</option></select></label><label>Building<select name="building_id" id="building" aria-label="Building" required></select></label></div><div class="pair"><label>Start time<input name="start_time" type="time" required></label><label>End time<input name="end_time" type="time" required></label></div><div class="row"><button id="class-save">Add class</button><button id="cancel-edit" type="button" class="secondary" hidden>Cancel edit</button></div></form></section></div>
-<section class="card"><h2>Your data</h2><p>Download your account and schedule, or permanently delete your student account.</p>
-<p><a href="/api/me/export">Download my data (JSON)</a></p>
-<form id="delete-account"><label>Confirm your password to delete your account<input name="password" type="password" required autocomplete="current-password" maxlength="128"></label><button class="danger">Delete my account</button></form></section>
-<section class="card"><h2>Weekly schedule</h2><p class="note">Times shown in the campus time zone.</p><div id="classes"></div></section>
+<div class="map-frame">
+<div id="campus-map" role="region" aria-label="Campus map with parking availability" aria-describedby="map-gesture-help" tabindex="0"></div>
+<div class="map-controls" aria-label="Campus map controls"><button type="button" id="map-zoom-in" aria-label="Zoom in campus map">+</button><button type="button" id="map-zoom-out" aria-label="Zoom out campus map" disabled>−</button><button type="button" id="map-reset" disabled>Reset map</button></div>
 </div>
-<div id="admin" hidden><p>Keep reported spaces and lot status current. Saved changes apply to the next student parking request.</p><div id="lots" class="lot-grid"></div><section class="card"><h2>Recent administrator changes</h2><button id="refresh-history" class="secondary">Refresh history</button><div id="audit-history"></div></section></div>
+<p class="note">Green: recently reported spaces. Red: full or closed. Gray: availability unknown. Select a marker or lot for details.</p>
+<p class="note" id="campus-time">Campus time zone: America/New_York</p>
+<p class="note" id="map-gesture-help">After zooming in, drag, scroll, or use the arrow keys to move around the map.</p>
+<div id="map-details" role="status" aria-live="polite"></div><div id="map-lot-list" class="map-lot-list"></div>
+<p><a id="map-directions" class="directions-link" href="https://www.google.com/maps/dir/?api=1&amp;destination=LIU%20Post%2C%20Brookville%2C%20NY&amp;travelmode=driving" target="_blank" rel="noopener noreferrer">Directions to LIU Post</a></p>
+<p class="note">Map data &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>, ODbL. Lot labels and counts are simulated. Directions use approximate mapped parking positions. <a href="https://www.liu.edu/post/map" target="_blank" rel="noopener noreferrer">Official LIU campus map</a>.</p>
+</section>
+<section id="student-permit" class="card" hidden><h2>Your parking permit</h2><form id="permit-form"><label>Permit type<select id="permit" aria-label="Permit type" required></select></label><button>Save permit</button></form><p class="note">Only lots accepting your permit are recommended.</p></section>
+<div id="admin" hidden><p>Keep reported spaces and lot status current. Saved changes apply to the next student parking request.</p><div id="lots" class="lot-grid"></div></div>
 </div>
 </section>
 <footer>Campus map geometry is from OpenStreetMap. Parking rules, counts and walking estimates are simulated.<br><a href="/privacy">Privacy and data controls</a><br>Reported availability does not reserve a space. Refresh before traveling.</footer>

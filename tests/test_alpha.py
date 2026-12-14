@@ -320,7 +320,7 @@ def test_catalog_initialization_is_idempotent_without_demo_accounts(tmp_path):
         assert runner.invoke(args=["init-catalog"]).exit_code == 0
         assert runner.invoke(args=["init-catalog"]).exit_code == 0
         with fresh.extensions["db"].connect() as conn:
-            assert len(conn.execute(select(lots)).all()) == 4
+            assert len(conn.execute(select(lots)).all()) == 6
             assert conn.execute(select(users)).all() == []
     finally:
         fresh.extensions["db"].dispose()

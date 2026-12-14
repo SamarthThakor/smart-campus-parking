@@ -1,14 +1,75 @@
 /* Self-hosted OSM geometry: no tile service, location tracking or paid API. */
 let campusMapStarted=false, campusGeometry=null, campusSvg=null, campusMarkers=null;
 let campusLots=[], campusSelected=null, campusBusy=false, campusTimer=null, campusZoom=1;
+let campusRecommended=null, mapCenterX=500, mapCenterY=425, mapDrag=null, suppressMapClick=false;
+const MAP_WIDTH=1000, MAP_HEIGHT=850;
 function svgElement(tag,attrs={}) {
   const node=document.createElementNS("http://www.w3.org/2000/svg",tag);
   for(const [key,value] of Object.entries(attrs)) node.setAttribute(key,String(value));
   return node;
 }
 function mapView(){
-  const w=1000/campusZoom,h=850/campusZoom;
-  campusSvg?.setAttribute("viewBox",`${(1000-w)/2} ${(850-h)/2} ${w} ${h}`);
+  const w=MAP_WIDTH/campusZoom,h=MAP_HEIGHT/campusZoom;
+  mapCenterX=Math.max(w/2,Math.min(MAP_WIDTH-w/2,mapCenterX));
+  mapCenterY=Math.max(h/2,Math.min(MAP_HEIGHT-h/2,mapCenterY));
+  campusSvg?.setAttribute("viewBox",`${mapCenterX-w/2} ${mapCenterY-h/2} ${w} ${h}`);
+  $("campus-map").classList.toggle("map-zoomed",campusZoom>1);
+  $("map-zoom-out").disabled=campusZoom===1;
+  $("map-zoom-in").disabled=campusZoom===2.5;
+  $("map-reset").disabled=campusZoom===1;
+}
+function panMap(dx,dy){
+  const scale=campusSvg?.getScreenCTM();
+  if(!scale?.a||!scale.d)return false;
+  const beforeX=mapCenterX,beforeY=mapCenterY;
+  mapCenterX+=dx/scale.a;
+  mapCenterY+=dy/scale.d;
+  mapView();
+  return beforeX!==mapCenterX||beforeY!==mapCenterY;
+}
+function enableMapPanning(){
+  const viewport=$("campus-map");
+  viewport.addEventListener("pointerdown",event=>{
+    if(mapDrag||campusZoom===1||event.button!==0)return;
+    suppressMapClick=false;
+    mapDrag={id:event.pointerId,x:event.clientX,y:event.clientY,moved:false};
+  });
+  viewport.addEventListener("pointermove",event=>{
+    if(mapDrag?.id!==event.pointerId)return;
+    const dx=event.clientX-mapDrag.x,dy=event.clientY-mapDrag.y;
+    if(!mapDrag.moved&&Math.hypot(dx,dy)<5)return;
+    if(!mapDrag.moved){
+      viewport.setPointerCapture(event.pointerId);
+      mapDrag.moved=true;
+    }
+    panMap(-dx,-dy);
+    mapDrag.x=event.clientX;
+    mapDrag.y=event.clientY;
+  });
+  function endDrag(event){
+    if(mapDrag?.id!==event.pointerId)return;
+    suppressMapClick=mapDrag.moved;
+    mapDrag=null;
+  }
+  viewport.addEventListener("pointerup",endDrag);
+  viewport.addEventListener("pointercancel",endDrag);
+  viewport.addEventListener("pointerleave",event=>{if(!mapDrag?.moved)endDrag(event);});
+  viewport.addEventListener("click",event=>{
+    if(suppressMapClick&&event.detail>0){
+      suppressMapClick=false;
+      event.stopPropagation();
+    }
+  },true);
+  viewport.addEventListener("wheel",event=>{
+    if(campusZoom===1||event.ctrlKey||event.metaKey)return;
+    const scale=event.deltaMode===1?16:event.deltaMode===2?viewport.clientHeight:1;
+    if(panMap(event.deltaX*scale,event.deltaY*scale))event.preventDefault();
+  },{passive:false});
+  viewport.addEventListener("keydown",event=>{
+    if(event.target!==viewport||campusZoom===1)return;
+    const offsets={ArrowLeft:[-50,0],ArrowRight:[50,0],ArrowUp:[0,-50],ArrowDown:[0,50]};
+    if(offsets[event.key]&&panMap(...offsets[event.key]))event.preventDefault();
+  });
 }
 function drawCampus(){
   campusSvg=svgElement("svg",{viewBox:"0 0 1000 850",role:"img","aria-label":"LIU Post campus streets, buildings and parking lots"});
@@ -29,13 +90,35 @@ function lotDescription(lot, stale=lot.report_stale){
   const state=lot.status==="closed"?"closed":stale?"availability unknown":lot.available_spaces===0?"full":lot.available_spaces+" reported spaces";
   return `${lot.name}: ${state} (${lot.capacity} capacity)`;
 }
+function mapReportTime(lot){
+  return lot.has_report===false ? "No count reported yet" : "Count reported "+dateTime(lot.updated_at);
+}
+function updateMapDirections(){
+  const id=campusSelected??campusRecommended;
+  const lot=campusLots.find(item=>item.lot_id===id);
+  const location=campusGeometry?.lots[String(id)];
+  const link=$("map-directions");
+  const url=new URL("https://www.google.com/maps/dir/");
+  url.search=new URLSearchParams({
+    api:"1",
+    destination:lot&&location ? `${location.latitude},${location.longitude}` : "LIU Post, Brookville, NY",
+    travelmode:"driving",
+  }).toString();
+  link.href=url.href;
+  link.textContent=lot&&location ? "Directions to "+lot.name : "Directions to LIU Post";
+}
+function setRecommendedMapLot(id){
+  campusRecommended=id;
+  updateMapDirections();
+}
 function selectMapLot(id){
   campusSelected=id;
   const lot=campusLots.find(l=>l.lot_id===id);if(!lot)return;
   const location=campusGeometry?.lots[String(id)];
   $("map-details").replaceChildren(element("h3",lot.name),
     element("p",lotDescription(lot)+". Accepted permits: "+lot.accepted_permits.join(", ")+"."),
-    element("p","Count reported "+dateTime(lot.updated_at)+". "+(lot.report_stale?"This count is outdated and excluded from recommendations. ":"")+(location?location.landmark+". Approximate mapped position.":"No mapped position available.")));
+    element("p",mapReportTime(lot)+". "+(lot.report_stale&&lot.has_report!==false?"This count is outdated and excluded from recommendations. ":"")+(location?location.landmark+". Approximate mapped position.":"No mapped position available.")));
+  updateMapDirections();
 }
 function drawMapLots(stale=false){
   campusMarkers?.replaceChildren();
@@ -43,7 +126,7 @@ function drawMapLots(stale=false){
   // Update existing buttons so the 15-second refresh does not steal keyboard focus.
   for(const lot of campusLots){
     const countUnknown=stale||lot.report_stale;
-    const summary=lotDescription(lot)+" · Count reported "+dateTime(lot.updated_at);
+    const summary=lotDescription(lot)+" · "+mapReportTime(lot);
     let button=document.getElementById("map-lot-"+lot.lot_id);
     if(!button){button=element("button","");button.id="map-lot-"+lot.lot_id;button.type="button";button.onclick=()=>selectMapLot(lot.lot_id);list.append(button);}
     button.textContent=(stale?"Last known: ":"")+summary;
@@ -58,6 +141,7 @@ function drawMapLots(stale=false){
     campusMarkers.append(group);
   }
   if(campusSelected!==null)selectMapLot(campusSelected);
+  else updateMapDirections();
 }
 async function refreshCampusMap(){
   if(campusBusy||document.hidden||$("dashboard-home").hidden)return;
@@ -77,10 +161,11 @@ async function refreshCampusMap(){
 }
 function startCampusMap(){
   if(campusMapStarted)return;campusMapStarted=true;
+  enableMapPanning();
   $("map-refresh").onclick=refreshCampusMap;
   $("map-zoom-in").onclick=()=>{campusZoom=Math.min(2.5,campusZoom+0.25);mapView();};
   $("map-zoom-out").onclick=()=>{campusZoom=Math.max(1,campusZoom-0.25);mapView();};
-  $("map-reset").onclick=()=>{campusZoom=1;mapView();};
+  $("map-reset").onclick=()=>{campusZoom=1;mapCenterX=MAP_WIDTH/2;mapCenterY=MAP_HEIGHT/2;suppressMapClick=false;mapView();};
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshCampusMap();});
   refreshCampusMap();campusTimer=setInterval(refreshCampusMap,15000);
 }

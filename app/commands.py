@@ -10,7 +10,7 @@ from .models import users
 def register_commands(app):
     @app.cli.command("init-catalog")
     def init_catalog():
-        """Initialize the demo catalog or add missing campus destinations."""
+        """Initialize the demo catalog or add missing lots and destinations."""
         from .seed import seed_catalog
 
         with app.extensions["db"].begin() as conn:

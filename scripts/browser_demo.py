@@ -11,6 +11,7 @@ import tempfile
 import time
 from datetime import datetime, timedelta
 from urllib.request import urlopen
+from urllib.parse import parse_qs, urlparse
 from zoneinfo import ZoneInfo
 from playwright.sync_api import sync_playwright, expect
 
@@ -109,12 +110,19 @@ try:
         expect(page.locator("#campus-map svg")).to_be_visible()
         expect(page.locator("#map-lot-1")).to_contain_text("10 reported spaces")
         expect(page.locator("#map-lot-1")).to_contain_text("Count reported")
+        expect(page.locator("#map-lot-5")).to_contain_text("Lot D: availability unknown")
+        expect(page.locator("#map-lot-6")).to_contain_text("Staff Parking B")
+        expect(page.locator("#schedule-panel")).to_be_hidden()
+        expect(page.locator("#delete-account")).to_be_hidden()
         expect(page.locator("#building option")).to_have_text(
             ["Library Building", "Humanities Hall", "Hillwood Commons"]
         )
         page.get_by_label("Permit type", exact=True).select_option("1")
         page.get_by_role("button", name="Save permit", exact=True).click()
         expect(page.locator("#message")).to_have_text("Permit saved.")
+        account_action(page, "Class schedule")
+        expect(page.get_by_role("heading", name="Class schedule", exact=True)).to_be_focused()
+        expect(page.locator("#dashboard-home")).to_be_hidden()
         tomorrow = datetime.now(ZoneInfo("America/New_York")) + timedelta(days=1)
         form = page.locator("#class-form")
         form.get_by_label("Class name").fill("Database Systems")
@@ -124,12 +132,14 @@ try:
         form.get_by_label("End time").fill("11:00")
         form.get_by_role("button", name="Add class", exact=True).click()
         expect(page.locator("#classes")).to_contain_text("Database Systems")
-        expect(page.locator("#recommendation h3")).to_have_text("Lot B")
-        expect(page.locator("#recommendation")).to_contain_text("5-minute arrival buffer")
-        screenshot(page, "01-student-saved.png")
-        page.locator("#recommendation").screenshot(path=str(OUT / "student-plan.png"))
         page.locator("#classes").screenshot(path=str(OUT / "saved-schedule.png"))
         page.locator("#class-form").screenshot(path=str(OUT / "class-form.png"))
+        account_action(page, "Dashboard")
+        expect(page.locator("#recommendation h3")).to_have_text("Lot B")
+        expect(page.locator("#recommendation")).to_contain_text("5-minute arrival buffer")
+        expect(page.locator("#map-directions")).to_have_text("Directions to Lot B")
+        screenshot(page, "01-student-saved.png")
+        page.locator("#recommendation").screenshot(path=str(OUT / "student-plan.png"))
         with sqlite3.connect(DB) as conn:
             row = conn.execute(
                 "SELECT c.title,u.email,u.permit_id FROM class_session c JOIN user u ON u.user_id=c.user_id WHERE u.email=?",
@@ -142,13 +152,19 @@ try:
         process = start()
         context.clear_cookies()
         sign_in(page, "mvp@example.test")
+        account_action(page, "Class schedule")
         expect(page.locator("#classes")).to_contain_text("Database Systems")
+        account_action(page, "Dashboard")
         expect(page.locator("#recommendation h3")).to_have_text("Lot B")
         screenshot(page, "02-after-restart.png")
         admin_context = browser.new_context(viewport={"width": 1100, "height": 900})
         admin_context.set_default_timeout(10000)
         admin = admin_context.new_page()
         sign_in(admin, "jordan@example.test")
+        expect(admin.locator("#history-panel")).to_be_hidden()
+        expect(admin.get_by_role("form", name="Staff Parking A", exact=True)).to_be_visible()
+        expect(admin.get_by_role("form", name="Staff Parking B", exact=True)).to_be_visible()
+        expect(admin.get_by_role("form", name="Lot D", exact=True)).to_be_visible()
         lot = admin.get_by_role("form", name="Lot B", exact=True)
         lot.get_by_label("Lot status").select_option("closed")
         lot.get_by_role("button", name="Save lot").click()
@@ -178,6 +194,7 @@ try:
             ).fetchone()[0]
         assert closed == "closed" and len(audit) == 1
         # Exercise editing, server-side validation, and deletion through the UI.
+        account_action(page, "Class schedule")
         page.locator("#classes").get_by_role("button", name="Edit", exact=True).click()
         form.get_by_label("End time").fill("09:00")
         form.get_by_role("button", name="Save changes").click()
@@ -196,7 +213,10 @@ try:
             "document.documentElement.scrollWidth <= window.innerWidth"
         )
         # Alpha privacy, audit, and stored-XSS regressions in a real browser.
-        admin.get_by_role("button", name="Refresh history").click()
+        account_action(admin, "History")
+        expect(admin.get_by_role("heading", name="Recent administrator changes")).to_be_focused()
+        expect(admin.locator("#dashboard-home")).to_be_hidden()
+        admin.locator("#history-panel").get_by_role("button", name="Refresh", exact=True).click()
         expect(admin.locator("#audit-history")).to_contain_text("closed")
         export = page.request.get(URL + "/api/me/export")
         assert export.ok and export.json()["account"]["email"] == "mvp@example.test"
@@ -214,8 +234,9 @@ try:
             "document.documentElement.scrollWidth <= window.innerWidth"
         )
         screenshot(page, "05-alpha-student-mobile.png")
-        admin.get_by_role("form", name="Lot B", exact=True).scroll_into_view_if_needed()
         screenshot(admin, "06-alpha-admin-history.png")
+        account_action(admin, "Dashboard")
+        account_action(page, "Dashboard")
         privacy = page.request.get(URL + "/privacy")
         assert privacy.ok and "What this beta stores" in privacy.text()
         # Beta fault injection: keep existing content and recover without re-login.
@@ -255,6 +276,31 @@ try:
         expect(page.locator("#map-lot-1")).to_contain_text("7 reported spaces",timeout=20000)
         page.locator("#map-lot-1").click()
         expect(page.locator("#map-details")).to_contain_text("Count reported")
+        directions = urlparse(page.locator("#map-directions").get_attribute("href"))
+        assert directions.netloc == "www.google.com"
+        assert parse_qs(directions.query)["destination"] == ["40.816396,-73.594931"]
+        viewport = page.locator("#campus-map")
+        viewport.scroll_into_view_if_needed()
+        svg = viewport.locator("svg")
+        page.get_by_role("button", name="Zoom in campus map").click()
+        zoomed = svg.get_attribute("viewBox")
+        area = viewport.bounding_box()
+        assert area
+        x, y = area["x"] + area["width"] * 0.5, area["y"] + area["height"] * 0.3
+        page.mouse.move(x, y)
+        page.mouse.wheel(0, 40)
+        expect(svg).not_to_have_attribute("viewBox", zoomed)
+        scrolled = svg.get_attribute("viewBox")
+        page.mouse.move(x, y)
+        page.mouse.down()
+        page.mouse.move(x + 40, y, steps=4)
+        page.mouse.up()
+        expect(svg).not_to_have_attribute("viewBox", scrolled)
+        dragged = svg.get_attribute("viewBox")
+        viewport.press("ArrowRight")
+        expect(svg).not_to_have_attribute("viewBox", dragged)
+        page.get_by_role("button", name="Reset map").click()
+        expect(svg).to_have_attribute("viewBox", "0 0 1000 850")
         page.route("**/api/map/lots", lambda route: route.fulfill(status=503,
             content_type="application/json",body='{"error":{"message":"Database temporarily unavailable."}}'))
         page.locator("#map-refresh").click()
@@ -343,6 +389,8 @@ try:
         sign_in(page, 'mvp@example.test', 'UpdatedParking456!')
         expect(page.locator('#account')).to_contain_text('Taylor Student')
         expect(admin.locator('#dashboard')).to_be_visible()
+        expect(admin.locator("#student-account-data")).to_be_hidden()
+        account_action(page, "My profile")
         delete_form = page.locator("#delete-account")
         delete_form.get_by_label("Confirm your password to delete your account").fill(
             "UpdatedParking456!"
@@ -415,6 +463,11 @@ try:
                 "administrator account menu returns to the administrator dashboard",
                 "account menu supports keyboard dismissal and focus restoration",
                 "sign out through the account menu returns to sign-in",
+                "schedule and history occupy their own role-specific views",
+                "account deletion is accessible from the student profile",
+                "three updated lot names are represented in the live browser fixtures",
+                "directions follow the recommended or selected lot",
+                "zoomed map pans by wheel, drag and keyboard and resets",
             ],
             "schema_revision": revision,
             "saved_class_before_deletion": list(row),
