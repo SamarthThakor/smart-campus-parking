@@ -299,7 +299,7 @@ def test_alpha_migration_preserves_ms3_records(tmp_path):
                 conn.execute(
                     text("SELECT version_num FROM alembic_version")
                 ).scalar_one()
-                == "0004_profile_name"
+                == "0005_email_codes"
             )
             assert (
                 conn.execute(

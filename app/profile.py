@@ -1,7 +1,8 @@
 import unicodedata
-from flask import g, jsonify, session
+from flask import current_app, g, jsonify, session
 from sqlalchemy import select
 from .http import api, body, db, fail
+from .email_verification import consume_code, send_code
 from .models import users, permits, buildings
 from .models import classes, auth_sessions
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -36,6 +37,8 @@ def update_profile():
 @api.post("/api/me/password")
 def change_password():
     data = body()
+    verify = current_app.config["EMAIL_VERIFICATION_REQUIRED"]
+    code = data.pop("code", None) if verify else None
     current, new = data.get("current_password"), data.get("new_password")
     if set(data) != {"current_password", "new_password"}:
         raise ValueError("Provide your current and new passwords only.")
@@ -50,8 +53,13 @@ def change_password():
         return fail("Current password is incorrect.", 401)
     if new == current:
         raise ValueError("Choose a password different from your current password.")
+    email, binding = g.user["email"], g.user["password_hash"]
+    if verify and code is None:
+        return send_code(email, "password", binding)
     password_hash = generate_password_hash(new)
     with db().begin() as conn:
+        if verify and not consume_code(conn, email, "password", code, binding):
+            return fail("The code is invalid or expired. Check it or request a new code.")
         # Reject a competing password change instead of overwriting it with stale proof.
         result = conn.execute(users.update().where(
             users.c.user_id == g.user["user_id"],

@@ -1,0 +1,117 @@
+from unittest.mock import MagicMock
+
+import pytest
+
+from app.email_verification import _send
+from test_project import app, login, token
+
+
+@pytest.fixture()
+def verification(app):
+    sent = []
+    clock = [1_800_000_000]
+    app.config.update(
+        EMAIL_VERIFICATION_REQUIRED=True,
+        EMAIL_CODE_SENDER=lambda *mail: sent.append(mail),
+        AUTH_CLOCK=lambda: clock[0],
+    )
+    return sent, clock
+
+
+def test_registration_requires_email_proof(app, verification):
+    sent, _ = verification
+    client = app.test_client()
+    headers = token(client)
+    path = "/api/auth/register"
+    account = {"email": "NewUser@example.test", "password": "NewStudentPassword!"}
+    response = client.post(path, json=account, headers=headers)
+    assert response.status_code == 202
+    recipient, purpose, code = sent[-1]
+    assert (recipient, purpose) == ("newuser@example.test", "registration")
+    assert code not in response.get_data(as_text=True)
+    assert client.post("/api/auth/login", json=account, headers=headers).status_code == 401
+    assert client.post(path, json=account, headers=headers).status_code == 429
+
+    other = app.test_client()
+    assert other.post(path, json={**account, "code": code}, headers=token(other)).status_code == 400
+    assert client.post(path, json={**account, "code": code}, headers=headers).status_code == 201
+    assert client.post(path, json={**account, "code": code}, headers=headers).status_code == 400
+    assert client.post("/api/auth/login", json=account, headers=headers).json["role"] == "student"
+
+
+def test_wrong_codes_lock_challenge_and_resend_replaces_it(app, verification, monkeypatch):
+    sent, clock = verification
+    numbers = iter((123456, 234567, 345678))
+    monkeypatch.setattr("app.email_verification.secrets.randbelow", lambda _: next(numbers))
+    client = app.test_client()
+    headers = token(client)
+    path = "/api/auth/register"
+    account = {"email": "retry@example.test", "password": "RetryStudentPassword!"}
+    assert client.post(path, json=account, headers=headers).status_code == 202
+    first_code = sent[-1][2]
+    for _ in range(5):
+        assert client.post(path, json={**account, "code": "000000"}, headers=headers).status_code == 400
+    assert client.post(path, json={**account, "code": first_code}, headers=headers).status_code == 400
+    clock[0] += 60
+    assert client.post(path, json=account, headers=headers).status_code == 202
+    assert client.post(path, json={**account, "code": first_code}, headers=headers).status_code == 400
+    clock[0] += 600
+    assert client.post(path, json={**account, "code": sent[-1][2]}, headers=headers).status_code == 400
+    assert client.post(path, json=account, headers=headers).status_code == 202
+    assert client.post(path, json={**account, "code": sent[-1][2]}, headers=headers).status_code == 201
+
+
+@pytest.mark.parametrize("email", ["alex@example.test", "jordan@example.test"])
+def test_password_change_verifies_both_roles_before_revoking_sessions(app, verification, email):
+    sent, _ = verification
+    client, headers = login(app, email)
+    other, _ = login(app, email)
+    path = "/api/me/password"
+    data = {"current_password": "DemoParking123!", "new_password": "ChangedPassword!2026"}
+    assert client.post(path, json={**data, "current_password": "incorrect"}, headers=headers).status_code == 401
+    assert not sent
+    assert client.post(path, json=data, headers=headers).status_code == 202
+    assert other.get("/api/me").status_code == 200
+    recipient, purpose, code = sent[-1]
+    assert (recipient, purpose) == (email, "password")
+    assert client.post(path, json={**data, "code": code}, headers=headers).status_code == 200
+    assert other.get("/api/me").status_code == 401
+    assert client.get("/api/me").status_code == 401
+    credentials = {"email": email, "password": data["current_password"]}
+    assert client.post("/api/auth/login", json=credentials, headers=token(client)).status_code == 401
+    credentials["password"] = data["new_password"]
+    assert client.post("/api/auth/login", json=credentials, headers=token(client)).status_code == 200
+
+
+def test_delivery_failure_keeps_existing_account_usable(app, verification, caplog):
+    def unavailable(*_):
+        raise OSError("private SMTP response")
+
+    app.config["EMAIL_CODE_SENDER"] = unavailable
+    client, headers = login(app)
+    data = {"current_password": "DemoParking123!", "new_password": "ChangedPassword!2026"}
+    response = client.post("/api/me/password", json=data, headers=headers)
+    assert response.status_code == 503
+    assert "private SMTP response" not in response.get_data(as_text=True)
+    assert "private SMTP response" not in caplog.text
+    assert client.get("/api/me").status_code == 200
+    login(app)
+
+
+def test_sender_uses_authenticated_starttls(app, monkeypatch):
+    smtp = MagicMock()
+    factory = MagicMock()
+    factory.return_value.__enter__.return_value = smtp
+    monkeypatch.setattr("app.email_verification.smtplib.SMTP", factory)
+    app.config.update(
+        SMTP_HOST="smtp.example.test", SMTP_PORT=587,
+        SMTP_USERNAME="service", SMTP_PASSWORD="test-only", SMTP_FROM="parking@example.test",
+    )
+    with app.app_context():
+        _send("recipient@gmail.com", "registration", "012345")
+    factory.assert_called_once_with("smtp.example.test", 587, timeout=5)
+    smtp.starttls.assert_called_once()
+    smtp.login.assert_called_once_with("service", "test-only")
+    email = smtp.send_message.call_args.args[0]
+    assert str(email["To"]) == "recipient@gmail.com"
+    assert "012345" in email.get_content()

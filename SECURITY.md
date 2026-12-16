@@ -30,14 +30,19 @@
   init-catalog creates fictional parking records without accounts.
 - Database-error logs contain the exception class, not SQL parameters or secrets.
 - Student data export/deletion and a plain-language privacy page are implemented.
+- When email verification is enabled, signup and password changes require a
+  six-digit code bound to the requesting browser and action. The database
+  stores keyed hashes, with a ten-minute expiry, a one-minute resend cooldown,
+  and five attempts per code. Successful verification consumes the code in
+  the same transaction as the account change.
 
 ## Limits and operational responsibilities
 
 This is an alpha, not a penetration-test certification. A vulnerability scan
 only identifies known advisories at scan time. Registration still returns 409
 for a registered email; throttling limits but does not eliminate enumeration.
-There is no email verification, password recovery or MFA yet. A stolen live
-cookie remains usable until expiry or revocation. Temporary account throttling
+Password recovery and sign-in MFA remain outside the current scope. A stolen
+live cookie remains usable until expiry or revocation. Temporary account throttling
 can be abused to impede a user; monitor it before a broad launch.
 
 Forwarding headers are not trusted. Behind a proxy, the IP limit can group users
