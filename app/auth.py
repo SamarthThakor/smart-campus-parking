@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from .email_verification import consume_code, send_code
+from .email_verification import consume_code, send_code, validate_recipient
 from .http import api, body, csrf, db, fail
 from .models import auth_sessions, users
 from .security import digest, issue_session, throttle
@@ -42,6 +42,8 @@ def register():
     verify = current_app.config["EMAIL_VERIFICATION_REQUIRED"]
     code = data.pop("code", None) if verify else None
     email, password = credentials(data, registration=True)
+    if verify:
+        validate_recipient(email, "registration")
     limited = throttle(email)
     if limited:
         return limited

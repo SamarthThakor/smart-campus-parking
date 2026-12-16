@@ -20,6 +20,8 @@ from .security import epoch
 CODE_SECONDS = 600
 RESEND_SECONDS = 60
 MAX_ATTEMPTS = 5
+TEST_SUFFIXES = {"test", "example", "invalid", "localhost"}
+EXAMPLE_DOMAINS = {"example.com", "example.net", "example.org"}
 
 
 def _digest(*values):
@@ -43,11 +45,19 @@ def _send(recipient, purpose, code):
         smtp.send_message(message)
 
 
-def send_code(email, purpose, binding=""):
+def validate_recipient(email, purpose):
     try:
-        Address(addr_spec=email)
+        domain = Address(addr_spec=email).domain.lower()
     except (ValueError, HeaderParseError):
-        return fail("Enter a valid email address.")
+        raise ValueError("Enter a valid email address.") from None
+    parts = domain.split(".")
+    if parts[-1] in TEST_SUFFIXES or ".".join(parts[-2:]) in EXAMPLE_DOMAINS:
+        if purpose == "password":
+            raise ValueError("This account uses a test email and cannot receive codes. Contact Team 3 for help.")
+        raise ValueError("Please use a real email address you can access, such as your Gmail address.")
+
+
+def send_code(email, purpose, binding=""):
     key = _digest("challenge", purpose, email)
     timestamp = epoch()
     code = f"{secrets.randbelow(1_000_000):06d}"

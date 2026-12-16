@@ -3,6 +3,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from app.email_verification import _send
+from app.models import users
 from test_project import app, login, token
 
 
@@ -23,11 +24,11 @@ def test_registration_requires_email_proof(app, verification):
     client = app.test_client()
     headers = token(client)
     path = "/api/auth/register"
-    account = {"email": "NewUser@example.test", "password": "NewStudentPassword!"}
+    account = {"email": "SmartCampusSignupFixture@gmail.com", "password": "NewStudentPassword!"}
     response = client.post(path, json=account, headers=headers)
     assert response.status_code == 202
     recipient, purpose, code = sent[-1]
-    assert (recipient, purpose) == ("newuser@example.test", "registration")
+    assert (recipient, purpose) == ("smartcampussignupfixture@gmail.com", "registration")
     assert code not in response.get_data(as_text=True)
     assert client.post("/api/auth/login", json=account, headers=headers).status_code == 401
     assert client.post(path, json=account, headers=headers).status_code == 429
@@ -46,7 +47,7 @@ def test_wrong_codes_lock_challenge_and_resend_replaces_it(app, verification, mo
     client = app.test_client()
     headers = token(client)
     path = "/api/auth/register"
-    account = {"email": "retry@example.test", "password": "RetryStudentPassword!"}
+    account = {"email": "smartcampusretryfixture@gmail.com", "password": "RetryStudentPassword!"}
     assert client.post(path, json=account, headers=headers).status_code == 202
     first_code = sent[-1][2]
     for _ in range(5):
@@ -61,9 +62,17 @@ def test_wrong_codes_lock_challenge_and_resend_replaces_it(app, verification, mo
     assert client.post(path, json={**account, "code": sent[-1][2]}, headers=headers).status_code == 201
 
 
-@pytest.mark.parametrize("email", ["alex@example.test", "jordan@example.test"])
-def test_password_change_verifies_both_roles_before_revoking_sessions(app, verification, email):
+def use_delivery_fixture(app, old_email):
+    email = "smartcampusfixture." + old_email.split("@", 1)[0] + "@gmail.com"
+    with app.extensions["db"].begin() as conn:
+        conn.execute(users.update().where(users.c.email == old_email).values(email=email))
+    return email
+
+
+@pytest.mark.parametrize("old_email", ["alex@example.test", "jordan@example.test"])
+def test_password_change_verifies_both_roles_before_revoking_sessions(app, verification, old_email):
     sent, _ = verification
+    email = use_delivery_fixture(app, old_email)
     client, headers = login(app, email)
     other, _ = login(app, email)
     path = "/api/me/password"
@@ -88,14 +97,41 @@ def test_delivery_failure_keeps_existing_account_usable(app, verification, caplo
         raise OSError("private SMTP response")
 
     app.config["EMAIL_CODE_SENDER"] = unavailable
-    client, headers = login(app)
+    email = use_delivery_fixture(app, "alex@example.test")
+    client, headers = login(app, email)
     data = {"current_password": "DemoParking123!", "new_password": "ChangedPassword!2026"}
     response = client.post("/api/me/password", json=data, headers=headers)
     assert response.status_code == 503
     assert "private SMTP response" not in response.get_data(as_text=True)
     assert "private SMTP response" not in caplog.text
     assert client.get("/api/me").status_code == 200
-    login(app)
+    login(app, email)
+
+
+def test_signup_rejects_reserved_domains_without_sending_mail(app, verification):
+    sent, _ = verification
+    client = app.test_client()
+    headers = token(client)
+    for email in ("demo@example.test", "demo@EXAMPLE.COM", "demo@sub.example.net", "demo@mail.invalid"):
+        response = client.post(
+            "/api/auth/register", json={"email": email, "password": "DemoPassword123!"}, headers=headers,
+        )
+        assert response.status_code == 400
+        assert "use a real email address" in response.json["error"]["message"]
+    assert not sent
+
+
+def test_existing_dummy_account_can_sign_in_but_cannot_receive_a_code(app, verification):
+    sent, _ = verification
+    client, headers = login(app)
+    assert client.get("/api/me").status_code == 200
+    response = client.post(
+        "/api/me/password", headers=headers,
+        json={"current_password": "DemoParking123!", "new_password": "ChangedPassword!2026"},
+    )
+    assert response.status_code == 400
+    assert "test email and cannot receive codes" in response.json["error"]["message"]
+    assert not sent
 
 
 def test_sender_uses_authenticated_starttls(app, monkeypatch):

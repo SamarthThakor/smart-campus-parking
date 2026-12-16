@@ -2,7 +2,7 @@ import unicodedata
 from flask import current_app, g, jsonify, session
 from sqlalchemy import select
 from .http import api, body, db, fail
-from .email_verification import consume_code, send_code
+from .email_verification import consume_code, send_code, validate_recipient
 from .models import users, permits, buildings
 from .models import classes, auth_sessions
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -54,8 +54,10 @@ def change_password():
     if new == current:
         raise ValueError("Choose a password different from your current password.")
     email, binding = g.user["email"], g.user["password_hash"]
-    if verify and code is None:
-        return send_code(email, "password", binding)
+    if verify:
+        validate_recipient(email, "password")
+        if code is None:
+            return send_code(email, "password", binding)
     password_hash = generate_password_hash(new)
     with db().begin() as conn:
         if verify and not consume_code(conn, email, "password", code, binding):

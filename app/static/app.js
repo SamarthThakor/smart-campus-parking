@@ -31,10 +31,10 @@ function element(tag,text){const e=document.createElement(tag);e.textContent=tex
 function message(text){$("message").textContent=text;}
 function report(error){message(error.message);}
 function dateTime(value){return new Date(value).toLocaleString("en-US",{timeZone:campusZone,weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",timeZoneName:"short"});}
-async function submit(form, action){
+async function submit(form, action, onError=report){
   const buttons=form.querySelectorAll('button[type="submit"],button:not([type]),[data-resend-code]');
   buttons.forEach(button=>button.disabled=true);
-  try {await action();} catch(error){report(error);} finally {buttons.forEach(button=>button.disabled=false);}
+  try {await action();} catch(error){onError(error);} finally {buttons.forEach(button=>button.disabled=false);}
 }
 function setCodeStage(panel, button, active, label) {
   const field=$(panel).querySelector("input");
@@ -123,17 +123,21 @@ async function show(){
 $("auth-switch").onclick=()=>{
   registration=!registration;
   $("auth-title").textContent=registration?"Create your account":"Welcome back";
-  $("auth-help").textContent=registration?"Use at least 12 characters for your password.":"Sign in to see your schedule and parking options.";
+  $("auth-help").textContent=registration
+    ? (emailVerification?"Use a real email address you can access and a password of at least 12 characters.":"Use at least 12 characters for your password.")
+    : "Sign in to see your schedule and parking options.";
   setCodeStage("registration-code","auth-submit",false,
     registration?(emailVerification?"Send verification code":"Create account"):"Sign in");
   $("auth-switch").textContent=registration?"Already have an account? Sign in":"Create a student account";
   $("login").elements.password.minLength=registration?12:1;
   $("login").elements.password.autocomplete=registration?"new-password":"current-password";
+  $("auth-message").textContent="";
   message("");
 };
 async function authenticate(resend=false){
   const form=$("login");
   if(!form.reportValidity())return;
+  $("auth-message").textContent="";
   $("auth-switch").disabled=true;
   try {
     await submit(form,async()=>{
@@ -147,7 +151,7 @@ async function authenticate(resend=false){
         const result=await request("/api/auth/register","POST",data);
         if(result.verification_required){
           setCodeStage("registration-code","auth-submit",true,"Verify and create account");
-          message(result.message);
+          $("auth-message").textContent=result.message;
           return;
         }
       }
@@ -156,7 +160,7 @@ async function authenticate(resend=false){
       form.reset();
       message(registration?"Account created. Save your permit and add your first class.":"");
       await show();
-    });
+    },error=>{$("auth-message").textContent=error.message;});
   } finally {$("auth-switch").disabled=false;}
 }
 $("login").onsubmit=e=>{e.preventDefault();authenticate();};

@@ -86,7 +86,9 @@ Use a sender address the SMTP service has authorized. Store the SMTP
 password in the server environment file. Recipients can use Gmail or
 any supported email provider.
 
-The first submission emails a six-digit code. Enter it in the same browser
+Use an inbox you can access. The form rejects reserved sample addresses
+such as `student@example.test`. The first submission emails a six-digit
+code. Enter it in the same browser
 to create the account or complete the password change. Codes expire after
 10 minutes and can be resent after one minute. Existing accounts continue
 to use their current credentials for ordinary sign-in. Test delivery to a
