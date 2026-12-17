@@ -122,10 +122,18 @@ def update_lot(conn, lot_id, changes, reported_at):
         raise ValueError("Available spaces must be between zero and capacity.")
     if status not in {"open", "closed"}:
         raise ValueError("Status must be open or closed.")
+    if spaces == 0 or status == "closed":
+        spaces = 0
+        status = "closed"
     values = dict(available_spaces=spaces, status=status)
-    if "available_spaces" in changes:
+    audit_changes = {
+        key: value for key, value in values.items()
+        if key in changes or value != current[key]
+    }
+    if "available_spaces" in audit_changes:
         values["updated_at"] = reported_at.astimezone(timezone.utc).isoformat()
     conn.execute(lots.update().where(lots.c.lot_id == lot_id).values(**values))
-    return dict(
+    result = dict(
         conn.execute(select(lots).where(lots.c.lot_id == lot_id)).mappings().one()
     )
+    return result, audit_changes

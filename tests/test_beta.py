@@ -77,10 +77,12 @@ def test_map_reflects_admin_update_and_student_cannot_write(app):
     admin, ah = login(app, "jordan@example.test")
     before = student.get("/api/map/lots").json["lots"][0]
     assert student.patch("/api/admin/lots/1", json={"available_spaces": 3}, headers=sh).status_code == 403
-    assert admin.patch("/api/admin/lots/1", json={"available_spaces": 3, "status": "closed"}, headers=ah).status_code == 200
+    assert admin.patch("/api/admin/lots/1", json={"available_spaces": 0, "status": "open"}, headers=ah).status_code == 200
     after = student.get("/api/map/lots").json["lots"][0]
-    assert after["available_spaces"] == 3 and after["status"] == "closed"
+    assert after["available_spaces"] == 0 and after["status"] == "closed"
     assert after["updated_at"] != before["updated_at"]
+    reopened = admin.patch("/api/admin/lots/1", json={"available_spaces": 3, "status": "open"}, headers=ah)
+    assert reopened.json["available_spaces"] == 3 and reopened.json["status"] == "open"
 
 
 def test_map_geometry_is_local_and_documents_real_source(app):
