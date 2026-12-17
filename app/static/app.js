@@ -131,6 +131,8 @@ async function refreshAdmin(){
     const statusLabel=element("label","Lot status"),select=element("select","");
     select.setAttribute("aria-label","Lot status");
     for(const state of ["open","closed"]){const option=element("option",state);option.value=state;select.append(option);}select.value=lot.status;statusLabel.append(select);form.append(statusLabel);
+    count.oninput=()=>{if(count.valueAsNumber===0)select.value="closed";};
+    select.onchange=()=>{if(select.value==="closed")count.value=0;else if(count.valueAsNumber===0)count.focus();};
     form.append(element("button","Save lot"));const timestamp=element("p",mapReportTime(lot));timestamp.className="note";form.append(timestamp);
     const confirmLabel=element("label","");confirmLabel.className="confirm-count";
     const confirmed=element("input","");confirmed.type="checkbox";

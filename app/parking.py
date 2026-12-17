@@ -56,13 +56,13 @@ def admin_lots():
 def lot_update(lid):
     changes = body()
     with db().begin() as conn:
-        result = update_lot(conn, lid, changes, now())
+        result, audit_changes = update_lot(conn, lid, changes, now())
         conn.execute(
             lot_updates.insert().values(
                 lot_id=lid,
                 actor_id=g.user["user_id"],
                 changed_at=datetime.now(timezone.utc).isoformat(),
-                changes_json=json.dumps(changes, sort_keys=True),
+                changes_json=json.dumps(audit_changes, sort_keys=True),
             )
         )
     return jsonify(result)

@@ -77,17 +77,20 @@ def test_class_and_permit_survive_restart(app):
         restarted.extensions["db"].dispose()
 
 
-def test_status_change_preserves_count_timestamp_and_audits(app):
+def test_closing_clears_count_and_audits_both_changes(app):
     c, h = login(app, "jordan@example.test")
     before = next(x for x in c.get("/api/admin/lots").json if x["lot_id"] == 2)
     after = c.patch("/api/admin/lots/2", json={"status": "closed"}, headers=h).json
-    assert after["updated_at"] == before["updated_at"]
+    assert before["available_spaces"] > 0
+    assert after["available_spaces"] == 0 and after["status"] == "closed"
+    assert after["updated_at"] != before["updated_at"]
     with app.extensions["db"].connect() as conn:
         row = conn.execute(select(lot_updates)).mappings().one()
         assert (
             row["actor_id"] == 2
             and row["lot_id"] == 2
             and "closed" in row["changes_json"]
+            and '"available_spaces": 0' in row["changes_json"]
         )
 
 
