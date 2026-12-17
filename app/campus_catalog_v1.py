@@ -54,8 +54,8 @@ def apply_campus_catalog(conn):
     conn.execute(lots.update().where(lots.c.capacity != 100).values(capacity=100))
     conn.execute(buildings.update().where(buildings.c.name == "Library Building")
                  .values(name=DESTINATIONS[0][0]))
-    building_ids = dict(conn.execute(sa.select(buildings.c.name, buildings.c.building_id)).tuples().all())
-    existing_walks = set(conn.execute(sa.select(walks.c.lot_id, walks.c.building_id)).tuples())
+    building_ids = {name: key for name, key in conn.execute(sa.select(buildings.c.name, buildings.c.building_id))}
+    existing_walks = {tuple(row) for row in conn.execute(sa.select(walks.c.lot_id, walks.c.building_id))}
     for name, latitude, longitude in DESTINATIONS:
         building_id = building_ids.get(name)
         if building_id is None:

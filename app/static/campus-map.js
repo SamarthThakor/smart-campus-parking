@@ -77,9 +77,11 @@ const overviewBuildings = new Map([
   ["Humanities Hall","Humanities Hall"],
   ["Hillwood Commons","Hillwood Commons"],
   ["Kumble Hall","Kumble Hall"],
+  ["Arts/Performance Building","Arts/Performance"],
   ["Pell Hall (Life Sciences)","Pell Hall"],
   ["Hoxie Hall","Hoxie Hall"],
   ["Interfaith Center","Interfaith Center"],
+  ["Tilles Center for the Performing Arts","Tilles Center"],
   ["Pratt Recreational Center","Pratt Recreation Center"],
 ]);
 function mapLabel(name,x,y,style=""){
@@ -115,7 +117,8 @@ function drawCampus(destinations){
   for(const {name,x,y} of places){
     const primary=overviewBuildings.get(name);
     const labelX=Math.min(925,Math.max(75,x));
-    campusSvg.append(mapLabel(primary??name,labelX,Math.min(y+6,828),
+    const labelY=primary==="Schwartz Library"?y-12:Math.min(y+6,828);
+    campusSvg.append(mapLabel(primary??name,labelX,labelY,
       primary?"map-building-label":"map-building-label map-extra-label"));
   }
   const names=[...new Set(places.map(place=>place.name))].sort((a,b)=>a.localeCompare(b));
