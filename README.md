@@ -13,7 +13,7 @@ Repository: https://github.com/SamarthThakor/smart-campus-parking
 
 ## Release status
 
-MS6 is live on the existing AWS Lightsail instance. The final release shipped on December 13, 2026, with profile editing, revised sign-in, report freshness checks and additional destinations. See the [deployment and verification record](docs/MS6_RELEASE_STATUS.md).
+Smart Campus Parking is live on AWS Lightsail. The December 17, 2026 app release includes email verification, 12 LIU Post class destinations, and six demonstration lots with a capacity of 100 spaces each. See the [deployed source](https://github.com/SamarthThakor/smart-campus-parking/tree/f6c19637675dce3d924cffcc8d73fb6d79782541) and [release checks](https://github.com/SamarthThakor/smart-campus-parking/actions/runs/50134020507). The [MS6 release record](docs/MS6_RELEASE_STATUS.md) documents the earlier December 13 deployment.
 
 Start with the [user and maintainer guide](docs/MS6_USER_GUIDE.md) for student
 and administrator workflows, troubleshooting and definitions. The
@@ -25,12 +25,12 @@ presentation, followed by Q&A.
 - Student registration, sign-in, permit choice, weekly class editing, parking
   recommendation, alternatives, suggested parking time, export and deletion.
 - Administrator lot updates and transactional audit history.
-- Map for both roles, last-known data on outages, accessible text lot buttons.
+- Shared campus map with building and lot labels, accessible text lot buttons, and report timestamps that remain visible if an update fails.
 - My profile: optional display name and current-password-confirmed password
   change. Password changes revoke all sessions for that account.
 - Name editing supports both roles. Email and role cannot be edited through
   the profile form. Configure email verification to require a code for new
-  student accounts and password changes.
+  student accounts, password changes, and student account deletion.
 
 Counts, capacities, labels, permit rules and walking estimates are fictional
 test data. The map geometry comes from OpenStreetMap. No separate staff account
@@ -89,7 +89,7 @@ any supported email provider.
 Use an inbox you can access. The form rejects reserved sample addresses
 such as `student@example.test`. The first submission emails a six-digit
 code. Enter it in the same browser
-to create the account or complete the password change. Codes expire after
+to create the account, change a password, or confirm student account deletion. Codes expire after
 10 minutes and can be resent after one minute. Existing accounts continue
 to use their current credentials for ordinary sign-in. Test delivery to a
 real inbox before enabling verification on a shared deployment.
@@ -156,4 +156,4 @@ secrets, or database backups. Use the database read-only for demonstrations.
 Historical milestone reports/evidence remain under `docs/`; they describe their
 recorded releases, not the status of later changes.
 
-Local MS6 evidence: 102 tests passed, 95.56% statement coverage, 39 browser checks. See docs/ms6-evidence/ (or ms6-evidence/ from this directory). Not deployed.
+The deployed map release passed 115 automated tests and 51 browser workflow checks. Python statement coverage was 95.28% in the release checkout. Earlier MS6 evidence remains under `docs/ms6-evidence/`.

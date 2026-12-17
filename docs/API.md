@@ -1,4 +1,4 @@
-# API reference — MS6 candidate
+# Smart Campus Parking API reference
 
 The frontend and API use the same origin. Requests and responses use JSON except
 for HTML/static pages, download headers, and 204 responses. Existing `/api`
@@ -9,13 +9,13 @@ valid token obtained from `GET /api/auth/csrf`.
 | Method and path | Contract | Access / success |
 |---|---|---|
 | GET /api/auth/csrf | Obtain CSRF token | Public / 200 |
-| POST /api/auth/register | email, password; no role field | Public, throttled / 201 |
+| POST /api/auth/register | email and password, plus code on the second request when verification is enabled | Public, throttled / 202 then 201 |
 | POST /api/auth/login | email, password; rotates browser session | Public, throttled / 200 |
 | POST /api/auth/logout | Revoke current server session | Signed in / 204 |
 | GET /api/me | user_id, email, display_name, role, permit_id only | Owner / 200 |
 | PATCH /api/me/permit | Integer permit_id referencing an existing permit | Owner / 200 |
 | GET /api/me/export | Own account and classes; attachment JSON | Owner / 200 |
-| DELETE /api/me | Current password; live account, classes and sessions deleted | Student owner / 204 |
+| DELETE /api/me | password, plus code on the second request when verification is enabled. Deletes account, classes and sessions | Student owner / 202 then 204 |
 | GET /api/permits, /api/buildings | Available catalog choices | Signed in / 200 |
 | GET /api/classes | Signed-in user's classes | Owner / 200 |
 | POST /api/classes | title, weekday 0-6, HH:MM start/end, building_id | Owner / 201 |
@@ -66,7 +66,7 @@ blocked in this UI to preserve references in lot history.
 | Method and path | JSON body / behavior | Success |
 |---|---|---|
 | PATCH /api/me | display_name string only; trimmed, 0–80 characters, no control characters | 200 with saved display_name |
-| POST /api/me/password | current_password and new_password only; new password 12–128 characters, different from current | 200 with sign-in message; all owner sessions revoked |
+| POST /api/me/password | current_password and new_password, plus code on the second request when verification is enabled. New password is 12–128 characters and differs from current | 202 then 200 with sign-in message. All owner sessions revoked after success |
 | GET /api/map/lots | Authenticated lot snapshot, source timestamps and refresh interval | 200 |
 
 Profile endpoints work for students and administrators. The server derives the
@@ -79,3 +79,9 @@ change failures roll back both hash update and revocation.
 Example PATCH /api/me: {"display_name":"Taylor Student"}.
 Migration 0004_profile_name adds user.display_name with an empty default.
 Existing account IDs, emails, roles, permits and schedules remain intact.
+
+## Email verification and campus catalog
+
+With `EMAIL_VERIFICATION_REQUIRED=1`, the first eligible signup, password-change or deletion request returns `202` with `verification_required: true`. Submit the same fields with the six-digit `code` from the same browser. Codes expire in 10 minutes, have five attempts and can be resent after one minute. With verification disabled, successful requests return the final status directly. Email transport failures return 503. Migration 0005 creates the hashed challenge records.
+
+Migration 0006 raises the six demo lot capacities to 100 and adds or updates the LIU Post destination catalog while preserving existing class IDs, counts, and timestamps. Map and admin lot endpoints return A through D followed by Staff Parking A and B. Each map record includes `report_stale` and `has_report` so the client can avoid displaying expired counts as current.
