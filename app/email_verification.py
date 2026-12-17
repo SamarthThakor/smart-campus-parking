@@ -34,7 +34,11 @@ def _send(recipient, purpose, code):
     message["From"] = Address(addr_spec=config["SMTP_FROM"])
     message["To"] = Address(addr_spec=recipient)
     message["Subject"] = "Smart Campus Parking verification code"
-    action = "create your account" if purpose == "registration" else "change your password"
+    action = {
+        "registration": "create your account",
+        "password": "change your password",
+        "deletion": "permanently delete your account",
+    }[purpose]
     message.set_content(
         f"Your code to {action} is {code}. It expires in 10 minutes. "
         "If you did not request it, you can ignore this message."
@@ -52,7 +56,7 @@ def validate_recipient(email, purpose):
         raise ValueError("Enter a valid email address.") from None
     parts = domain.split(".")
     if parts[-1] in TEST_SUFFIXES or ".".join(parts[-2:]) in EXAMPLE_DOMAINS:
-        if purpose == "password":
+        if purpose != "registration":
             raise ValueError("This account uses a test email and cannot receive codes. Contact Team 3 for help.")
         raise ValueError("Please use a real email address you can access, such as your Gmail address.")
 

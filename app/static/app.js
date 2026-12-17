@@ -32,18 +32,60 @@ function message(text){$("message").textContent=text;}
 function report(error){message(error.message);}
 function dateTime(value){return new Date(value).toLocaleString("en-US",{timeZone:campusZone,weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",timeZoneName:"short"});}
 async function submit(form, action, onError=report){
-  const buttons=form.querySelectorAll('button[type="submit"],button:not([type]),[data-resend-code]');
+  const buttons=form.querySelectorAll('button');
   buttons.forEach(button=>button.disabled=true);
   try {await action();} catch(error){onError(error);} finally {buttons.forEach(button=>button.disabled=false);}
 }
-function setCodeStage(panel, button, active, label) {
-  const field=$(panel).querySelector("input");
-  $(panel).hidden=!active;
-  field.disabled=!active;
-  field.value="";
-  $(button).textContent=label;
-  if(active) field.focus();
+const verificationForm=$("verify-form");
+let pendingVerification=null, profileEmail="";
+function openVerification({screen,email,title,label,path,method,data,complete}) {
+  pendingVerification={screen,path,method,data,complete};
+  $(screen).hidden=true;
+  $("account-menu").hidden=true;
+  $("verify-title").textContent=title;
+  $("verify-address").textContent=email;
+  const deleting=method==="DELETE";
+  $("verify-consequence").hidden=!deleting;
+  $("verify-submit").textContent=label;
+  $("verify-submit").classList.toggle("danger",deleting);
+  $("verify-back").textContent=deleting?"Cancel deletion":"Back";
+  $("verify-status").textContent="";
+  verificationForm.reset();
+  $("verify-email").hidden=false;
+  $("verify-code").focus();
 }
+function closeVerification() {
+  const {screen}=pendingVerification;
+  pendingVerification=null;
+  verificationForm.reset();
+  $("verify-email").hidden=true;
+  $(screen).hidden=false;
+  $("account-menu").hidden=screen==="login-panel";
+}
+async function verifyAction(resend) {
+  const {path,method,data,complete}=pendingVerification;
+  $("verify-status").textContent="";
+  await submit(verificationForm,async()=>{
+    const payload=resend?data:{...data,code:$("verify-code").value};
+    const result=await request(path,method,payload);
+    if(resend){
+      verificationForm.reset();
+      $("verify-status").textContent="A new code was sent.";
+      $("verify-code").focus();
+      return;
+    }
+    await complete(result);
+  },error=>{$("verify-status").textContent=error.message;});
+}
+verificationForm.onsubmit=event=>{event.preventDefault();verifyAction(false);};
+$("verify-resend").onclick=()=>verifyAction(true);
+$("verify-back").onclick=()=>{
+  const {screen,method}=pendingVerification;
+  closeVerification();
+  if(screen==="login-panel")$("login").elements.email.focus();
+  else if(method==="DELETE")$("delete-account").elements.password.focus();
+  else $("password-form").elements.current_password.focus();
+};
 function resetClassForm(){editing=null;$("class-form").reset();$("class-form-title").textContent="Add a class";$("class-save").textContent="Add class";$("cancel-edit").hidden=true;}
 async function refreshStudent(){
   const [data,classes] = await Promise.all([request("/api/recommendations"),request("/api/classes")]);
@@ -105,6 +147,7 @@ async function show(){
   $("dashboard").hidden=false;
   $("welcome").textContent=user.role==="admin"?"Parking administration":"Your parking plan";
   $("profile-form").elements.display_name.value=user.display_name;
+  profileEmail=user.email;
   $("profile-email").textContent="Sign-in email: "+user.email;
   $("account").textContent=user.display_name ? user.display_name+" | "+user.email : user.email;
   $("student").hidden=user.role!=="student";$("admin").hidden=user.role!=="admin";
@@ -126,45 +169,50 @@ $("auth-switch").onclick=()=>{
   $("auth-help").textContent=registration
     ? (emailVerification?"Use a real email address you can access and a password of at least 12 characters.":"Use at least 12 characters for your password.")
     : "Sign in to see your schedule and parking options.";
-  setCodeStage("registration-code","auth-submit",false,
-    registration?(emailVerification?"Send verification code":"Create account"):"Sign in");
+  $("auth-submit").textContent=registration?(emailVerification?"Send verification code":"Create account"):"Sign in";
   $("auth-switch").textContent=registration?"Already have an account? Sign in":"Create a student account";
   $("login").elements.password.minLength=registration?12:1;
   $("login").elements.password.autocomplete=registration?"new-password":"current-password";
   $("auth-message").textContent="";
   message("");
 };
-async function authenticate(resend=false){
+async function signIn(data, created) {
+  const user=await request("/api/auth/login","POST",data);
+  csrfToken=user.csrf_token;
+  $("login").reset();
+  message(created?"Account created. Save your permit and add your first class.":"");
+  await show();
+}
+async function authenticate(){
   const form=$("login");
   if(!form.reportValidity())return;
   $("auth-message").textContent="";
   $("auth-switch").disabled=true;
   try {
     await submit(form,async()=>{
-      const {email,password,code}=form.elements;
+      const {email,password}=form.elements;
       const data={email:email.value,password:password.value};
       if(registration){
-        if(!resend && !code.disabled){
-          if(!code.value.trim())throw new Error("Enter the six-digit code from your email.");
-          data.code=code.value.trim();
-        }
-        const result=await request("/api/auth/register","POST",data);
+        const path="/api/auth/register";
+        const result=await request(path,"POST",data);
         if(result.verification_required){
-          setCodeStage("registration-code","auth-submit",true,"Verify and create account");
-          $("auth-message").textContent=result.message;
+          openVerification({
+            screen:"login-panel",email:data.email,title:"Verify your email",
+            label:"Verify and create account",path,method:"POST",data,
+            complete:async()=>{
+              closeVerification();
+              try {await signIn(data,true);}
+              catch(error){$("auth-message").textContent="Account created. Sign in to continue. "+error.message;}
+            },
+          });
           return;
         }
       }
-      const user=await request("/api/auth/login","POST",{email:data.email,password:data.password});
-      csrfToken=user.csrf_token;
-      form.reset();
-      message(registration?"Account created. Save your permit and add your first class.":"");
-      await show();
+      await signIn(data,registration);
     },error=>{$("auth-message").textContent=error.message;});
   } finally {$("auth-switch").disabled=false;}
 }
 $("login").onsubmit=e=>{e.preventDefault();authenticate();};
-$("registration-code").querySelector("button").onclick=()=>authenticate(true);
 $("permit-form").onsubmit=e=>{e.preventDefault();submit(e.target,async()=>{await request("/api/me/permit","PATCH",{permit_id:Number($("permit").value)});message("Permit saved.");await refreshStudent();});};
 $("class-form").onsubmit=e=>{e.preventDefault();submit(e.target,async()=>{const data=Object.fromEntries(new FormData(e.target));data.weekday=Number(data.weekday);data.building_id=Number(data.building_id);await request(editing?"/api/classes/"+editing:"/api/classes",editing?"PATCH":"POST",data);resetClassForm();message("Class saved to your weekly schedule.");await refreshStudent();});};
 $("cancel-edit").onclick=resetClassForm;
@@ -181,9 +229,9 @@ function showAccountView(view){
   accountMenu.open=false;
   if(view!=="profile"){
     $("password-form").reset();
-    setCodeStage("password-code","password-submit",false,emailVerification?"Send verification code":"Change password");
     $("delete-account").reset();
     $("password-message").textContent="";
+    $("delete-message").textContent="";
   }
   for(const [name,[panel]] of Object.entries(accountViews)){
     $(panel).hidden=name!==view;
@@ -213,13 +261,18 @@ $("profile-form").onsubmit=e=>{
     try {
       const saved=await request("/api/me","PATCH",{display_name:e.target.elements.display_name.value});
       e.target.elements.display_name.value=saved.display_name;
-      const email=$("profile-email").textContent.replace("Sign-in email: ","");
-      $("account").textContent=saved.display_name ? saved.display_name+" | "+email : email;
+      $("account").textContent=saved.display_name ? saved.display_name+" | "+profileEmail : profileEmail;
       $("profile-message").textContent="Profile saved.";
     } catch(error){$("profile-message").textContent=error.message;}
   });
 };
-function updatePassword(resend=false){
+function finishPasswordChange(result) {
+  $("password-form").reset();
+  // Reload discards cached private views and obtains a fresh anonymous CSRF token.
+  sessionStorage.setItem("parking-password-changed",result.message);
+  location.reload();
+}
+function updatePassword(){
   const form=$("password-form");
   if(!form.reportValidity())return;
   $("password-message").textContent="";
@@ -228,26 +281,21 @@ function updatePassword(resend=false){
     if(fields.new_password.value!==fields.confirm_password.value){$("password-message").textContent="New passwords do not match.";return;}
     try {
       const data={current_password:fields.current_password.value,new_password:fields.new_password.value};
-      if(!resend && !fields.code.disabled){
-        if(!fields.code.value.trim())throw new Error("Enter the six-digit code from your email.");
-        data.code=fields.code.value.trim();
-      }
-      const result=await request("/api/me/password","POST",data);
+      const path="/api/me/password";
+      const result=await request(path,"POST",data);
       if(result.verification_required){
-        setCodeStage("password-code","password-submit",true,"Verify and change password");
-        $("password-message").textContent=result.message;
+        openVerification({
+          screen:"dashboard",email:profileEmail,title:"Verify your password change",
+          label:"Verify and change password",path,method:"POST",data,complete:finishPasswordChange,
+        });
         return;
       }
-      form.reset();
-      // Reload discards cached private views and obtains a fresh anonymous CSRF token.
-      sessionStorage.setItem("parking-password-changed",result.message);
-      location.reload();
+      finishPasswordChange(result);
     } catch(error){$("password-message").textContent=error.message;}
     finally{if(!emailVerification)form.reset();}
   });
 }
 $("password-form").onsubmit=e=>{e.preventDefault();updatePassword();};
-$("password-code").querySelector("button").onclick=()=>updatePassword(true);
 if(sessionStorage.getItem("parking-password-changed")){
   message(sessionStorage.getItem("parking-password-changed"));sessionStorage.removeItem("parking-password-changed");
 }
@@ -257,11 +305,21 @@ $("logout").onclick=async()=>{try{await request("/api/auth/logout","POST",{});lo
 
 $("delete-account").onsubmit = e => {
   e.preventDefault();
-  if (!confirm("Permanently delete your account, permit choice and all saved classes? This cannot be undone.")) return;
+  if (!emailVerification && !confirm("Permanently delete your account, permit choice and all saved classes? This cannot be undone.")) return;
+  $("delete-message").textContent="";
   submit(e.target, async () => {
-    await request("/api/me", "DELETE", Object.fromEntries(new FormData(e.target)));
+    const path="/api/me", method="DELETE";
+    const data={password:e.target.elements.password.value};
+    const result=await request(path,method,data);
+    if(result?.verification_required){
+      openVerification({
+        screen:"dashboard",email:profileEmail,title:"Verify account deletion",
+        label:"Verify and delete account",path,method,data,complete:()=>location.reload(),
+      });
+      return;
+    }
     location.reload();
-  });
+  },error=>{$("delete-message").textContent=error.message;});
 };
 async function refreshHistory(){
   const button=$("refresh-history");

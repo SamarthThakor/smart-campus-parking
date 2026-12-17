@@ -118,6 +118,8 @@ def delete_account():
     if g.user["role"] != "student":
         return fail("Administrator deletion requires an operator review.", 403)
     data = body()
+    verify = current_app.config["EMAIL_VERIFICATION_REQUIRED"]
+    code = data.pop("code", None) if verify else None
     password = data.get("password")
     if (
         set(data) != {"password"}
@@ -130,8 +132,20 @@ def delete_account():
         return limited
     if not check_password_hash(g.user["password_hash"], password):
         return fail("Password confirmation failed.", 401)
+    email, binding = g.user["email"], g.user["password_hash"]
+    if verify:
+        validate_recipient(email, "deletion")
+        if code is None:
+            return send_code(email, "deletion", binding)
     with db().begin() as conn:
-        conn.execute(users.delete().where(users.c.user_id == g.user["user_id"]))
+        if verify and not consume_code(conn, email, "deletion", code, binding):
+            return fail("The code is invalid or expired. Check it or request a new code.")
+        deleted = conn.execute(users.delete().where(
+            users.c.user_id == g.user["user_id"],
+            users.c.password_hash == binding,
+        ))
+        if deleted.rowcount != 1:
+            return fail("Account changed. Sign in again before deleting your account.", 409)
     session.clear()
     return "", 204
 
