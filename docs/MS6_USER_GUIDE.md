@@ -8,26 +8,26 @@ The app helps LIU Post students choose a parking lot based on their permit and n
 
 ## Sign in and get started
 
-1. Open the website. Use the same sign-in form for a student or administrator account. Choose **Create a student account** to create a new student account with a test email and a unique password of at least 12 characters.
+1. Open the website. Students and administrators use the same sign-in form. For a new student account, choose **Create a student account**, enter an email you can access and a password of at least 12 characters, and select **Send verification code**. Enter the six-digit email code in the same browser and select **Verify and create account**.
 2. As a student, open **Your parking permit**, choose a permit, and select **Save permit**.
-3. Open **Account > Class schedule**. Under **Add a class**, enter the class name, weekday, building, start time and end time. Choose Library Building, Humanities Hall or Hillwood Commons. Select **Add class**. The end time must be later than the start time. The schedule repeats weekly in Eastern time.
+3. Open **Account > Class schedule**. Under **Add a class**, enter the class name, weekday, building, start time and end time. The dropdown has 12 LIU Post destinations, including B. Davis Schwartz Library, Humanities Hall and Pell Hall. Select **Add class**. The end time must be later than the start time. The schedule repeats weekly in Eastern time.
 4. Read your recommendation for the next class. **Be parked by** subtracts the estimated walk and a five-minute arrival buffer from class start. For a 10:00 a.m. class with a two-minute walk, it suggests 9:53 a.m. Alternatives appear when other eligible lots have recent reports of open spaces. An estimate does not reserve a space.
 5. Use **Edit** or **Delete** beside a class in **Weekly schedule**. Use **Refresh parking** to update the recommendation.
 
 ## Campus map and profiles
 
-The map appears below the student's parking recommendation. Each lot shows when its count was reported. Green means recently reported spaces, red means full or closed, and gray means unknown. Reports expire after 24 hours. Use the bottom-right controls to zoom or reset. When zoomed in, drag, scroll, or use the arrow keys with the map focused.
+The map appears below the student's parking recommendation and is shared with administrators. Green means recently reported spaces, red means full or closed, and a plain P marks a lot whose current count is unavailable. Reports expire after 24 hours. Use the bottom-right controls to zoom or reset. When zoomed in, drag, scroll, or use the arrow keys with the map focused. Open **Campus buildings** for the directory.
 
-Select a lot and use **Directions** to open Google Maps. The link defaults to the recommended lot or LIU Post when no lot is selected. The map includes Lot D, Staff Parking A and Staff Parking B. Parking positions are approximate. New lots show unknown availability until an administrator confirms a count.
+Select a lot and use **Directions** to open Google Maps. The link defaults to the recommended lot or LIU Post when no lot is selected. The map lists Lot A through Lot D, then Staff Parking A and B. Parking positions are approximate.
 
-Open **Account** in the top-right corner and choose **My profile** to edit or clear your display name. Select **Save profile** to keep the change. Your sign-in email is read-only. To change your password, enter your current password and the new password twice. The new password must be different and contain 12–128 characters. After success, sign in again with your new password. Existing sessions for that account expire immediately. Use **Account > Dashboard** to return to your student or administrator home screen, or **Account > Sign out** to end your session.
+Open **Account** in the top-right corner and choose **My profile** to edit or clear your display name. Select **Save profile** to keep the change. Your sign-in email is read-only. To change your password, enter your current password and the new password twice, then select **Send verification code**. The new password must be different and contain 12–128 characters. Enter the emailed code and select **Verify and change password**. After success, sign in again with your new password. Existing sessions for that account expire immediately. Use **Account > Dashboard** to return to your student or administrator home screen, or **Account > Sign out** to end your session.
 
-Students can use **My profile > Your data** to download their account and class information as a JSON file or permanently delete their account after confirming the password. JSON is a plain-text format that other programs can read.
+Students can use **My profile > Your data** to download their account and class information as a JSON file. To delete an account, enter the current password, select **Send deletion code**, and then enter the emailed code and choose **Verify and delete account**. This removes the account, permit selection, and saved classes from the active database.
 
 ## Administrator workflow
 
 1. Sign in with the administrator account. Administrator accounts are provided by the project team.
-2. Find the lot card. Enter **Reported spaces** from zero up to the lot's capacity and select **open** or **closed**.
+2. Find the lot card. Enter **Reported spaces** from 0 to 100 and select **open** or **closed**.
 3. If you verified an unchanged count, select **Confirm this count is still accurate** before saving. Select **Save lot** and look for the confirmation. Open **Account > History** to view **Recent administrator changes** and use **Refresh** to load the latest entries.
 4. For a demonstration, record the original count and status. Compare the student map using a separate browser session, then restore the original values. Setting a lot to closed makes recommendations omit it.
 
@@ -43,6 +43,8 @@ Students can use **My profile > Your data** to download their account and class 
 | Save timed out | Refresh and check whether the change was saved before trying again. |
 | Display name did not save | Keep the name within 80 characters and remove line breaks. Reconnect if offline, then retry. |
 | Password confirmation failed | Enter the current password and repeat the same new password in both fields. |
+| Verification email is missing | Check the address and Spam or Junk folder. Resend after one minute and use the latest code in the same browser. Codes expire after 10 minutes. |
+| A demonstration address cannot receive a code | The existing demo student can sign in. Use an account with a reachable inbox to test account creation, password changes, or deletion. |
 | Website unreachable | Check your network and reopen the website. Tell Team 3 the time, action, and reference ID if shown. Keep credentials out of the report. |
 
 ## Source and maintenance
@@ -65,6 +67,6 @@ The map uses real campus geometry and simulated parking counts. Verified walking
 
 ## Professor access and release status
 
-The final grading copy needs verified temporary student and administrator credentials. Provide them in a separate private instructor access sheet and remove or rotate the accounts after the agreed access period. Keep credentials out of GitHub, public slides, and the source ZIP. Target availability is through December 25, 2026. Verify the deployed release, account access and remaining free credits before confirming this period.
+Course demonstration credentials are provided privately. Keep them out of GitHub, public slides, and the source ZIP. Target availability is through December 25, 2026.
 
-The MS6 changes are a local candidate. The current MS5 review is awaiting release. The separate MS5 deliverables remain the record of that milestone.
+The AWS Lightsail app is live. The [December 17 map release](https://github.com/SamarthThakor/smart-campus-parking/pull/14) followed the [email verification release](https://github.com/SamarthThakor/smart-campus-parking/pull/13). The separate MS5 deliverables remain the record of that milestone.
