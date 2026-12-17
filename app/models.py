@@ -122,3 +122,15 @@ auth_limits = Table(
     Column("attempts", Integer, nullable=False),
     Column("expires_at", Integer, nullable=False),
 )
+
+email_codes = Table(
+    "email_code",
+    metadata,
+    Column("key_hash", String(64), primary_key=True),
+    Column("binding_hash", String(64), nullable=False),
+    Column("code_hash", String(64), nullable=False),
+    Column("issued_at", Integer, nullable=False),
+    Column("expires_at", Integer, nullable=False),
+    Column("attempts_left", Integer, nullable=False),
+    Index("ix_email_code_expiry", "expires_at"),
+)

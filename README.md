@@ -29,7 +29,8 @@ presentation, followed by Q&A.
 - My profile: optional display name and current-password-confirmed password
   change. Password changes revoke all sessions for that account.
 - Name editing supports both roles. Email and role cannot be edited through
-  the profile form. Email verification, password recovery and MFA are absent.
+  the profile form. Configure email verification to require a code for new
+  student accounts and password changes.
 
 Counts, capacities, labels, permit rules and walking estimates are fictional
 test data. The map geometry comes from OpenStreetMap. No separate staff account
@@ -75,6 +76,23 @@ Do not commit `.env` or share the secret. Configure:
 | `DATABASE_URL` | Omit to use `instance/parking.db`; a distinct SQLite path for isolated testing |
 | `APP_HTTPS` | Omit locally; `1` only when HTTPS is actually configured |
 | `TRUSTED_HOSTS` | Omit locally; exact deployed hostname in production |
+
+### Enable email verification
+
+Set `EMAIL_VERIFICATION_REQUIRED=1` in the server environment and configure
+`SMTP_HOST`, `SMTP_PORT` (default 587), `SMTP_FROM`, `SMTP_USERNAME`, and
+`SMTP_PASSWORD` for an authenticated SMTP sender that supports STARTTLS.
+Use a sender address the SMTP service has authorized. Store the SMTP
+password in the server environment file. Recipients can use Gmail or
+any supported email provider.
+
+Use an inbox you can access. The form rejects reserved sample addresses
+such as `student@example.test`. The first submission emails a six-digit
+code. Enter it in the same browser
+to create the account or complete the password change. Codes expire after
+10 minutes and can be resent after one minute. Existing accounts continue
+to use their current credentials for ordinary sign-in. Test delivery to a
+real inbox before enabling verification on a shared deployment.
 
 ## Start locally
 

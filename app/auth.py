@@ -1,11 +1,12 @@
 """Account creation and authentication endpoints."""
 
 import re
-from flask import jsonify, session
+from flask import current_app, jsonify, session
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from .email_verification import consume_code, send_code, validate_recipient
 from .http import api, body, csrf, db, fail
 from .models import auth_sessions, users
 from .security import digest, issue_session, throttle
@@ -37,13 +38,25 @@ def token():
 
 @api.post("/api/auth/register")
 def register():
-    email, password = credentials(body(), registration=True)
+    data = body()
+    verify = current_app.config["EMAIL_VERIFICATION_REQUIRED"]
+    code = data.pop("code", None) if verify else None
+    email, password = credentials(data, registration=True)
+    if verify:
+        validate_recipient(email, "registration")
     limited = throttle(email)
     if limited:
         return limited
+    if verify and code is None:
+        with db().connect() as conn:
+            if conn.scalar(select(users.c.user_id).where(users.c.email == email)) is not None:
+                return fail("Email already registered.", 409)
+        return send_code(email, "registration")
     password_hash = generate_password_hash(password)
     try:
         with db().begin() as conn:
+            if verify and not consume_code(conn, email, "registration", code):
+                return fail("The code is invalid or expired. Check it or request a new code.")
             result = conn.execute(
                 users.insert().values(
                     email=email, password_hash=password_hash, role="student"

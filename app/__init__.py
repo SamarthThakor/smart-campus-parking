@@ -42,6 +42,12 @@ def create_app(config=None):
         AUTH_ACCOUNT_LIMIT=8,
         AUTH_IP_LIMIT=40,
         RATE_LIMIT_ENABLED=True,
+        EMAIL_VERIFICATION_REQUIRED=os.environ.get("EMAIL_VERIFICATION_REQUIRED") == "1",
+        SMTP_HOST=os.environ.get("SMTP_HOST"),
+        SMTP_PORT=int(os.environ.get("SMTP_PORT", "587")),
+        SMTP_FROM=os.environ.get("SMTP_FROM"),
+        SMTP_USERNAME=os.environ.get("SMTP_USERNAME"),
+        SMTP_PASSWORD=os.environ.get("SMTP_PASSWORD"),
         TRUSTED_HOSTS=[
             x.strip()
             for x in os.environ.get("TRUSTED_HOSTS", "").split(",")
@@ -57,6 +63,10 @@ def create_app(config=None):
     )
     if config:
         app.config.update(config)
+    if app.config["EMAIL_VERIFICATION_REQUIRED"] and not app.config.get("EMAIL_CODE_SENDER"):
+        required = ("SMTP_HOST", "SMTP_FROM", "SMTP_USERNAME", "SMTP_PASSWORD")
+        if not all(app.config[key] for key in required):
+            raise RuntimeError("Email verification requires SMTP_HOST, SMTP_FROM, SMTP_USERNAME, and SMTP_PASSWORD.")
     if app.config["APP_ENV"] == "production":
         if not os.environ.get("SECRET_KEY") or len(app.config["SECRET_KEY"]) < 32:
             raise RuntimeError(
