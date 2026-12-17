@@ -23,6 +23,11 @@
 .map-controls button:disabled {cursor:default}
 .directions-link {display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border:1px solid #205c49;border-radius:7px;font-weight:700;text-decoration:none}
 .directions-link:hover {background:#e8f1eb;text-decoration:underline}
+.verification-card {max-width:480px;margin:32px auto}
+.verification-card #verify-code {font-size:1.4rem;letter-spacing:.28em;font-variant-numeric:tabular-nums}
+.verification-card #verify-address {overflow-wrap:anywhere}
+.verification-card #verify-status {margin:0}
+.verification-card #verify-status:empty,#delete-message:empty {display:none}
 .profile-data {margin-top:24px;padding-top:20px;border-top:1px solid #d7e1da;max-width:500px}
 .schedule-grid {display:grid;grid-template-columns:1fr 1fr;gap:20px}
 .recommendation-heading h3 {margin:0}

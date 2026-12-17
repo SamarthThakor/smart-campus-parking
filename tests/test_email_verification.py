@@ -92,6 +92,32 @@ def test_password_change_verifies_both_roles_before_revoking_sessions(app, verif
     assert client.post("/api/auth/login", json=credentials, headers=token(client)).status_code == 200
 
 
+def test_account_deletion_requires_its_own_code(app, verification, monkeypatch):
+    codes = iter((123456, 654321))
+    monkeypatch.setattr("app.email_verification.secrets.randbelow", lambda _: next(codes))
+    sent, _ = verification
+    email = use_delivery_fixture(app, "alex@example.test")
+    client, headers = login(app, email)
+    other, other_headers = login(app, email)
+    password = "DemoParking123!"
+    data = {"password": password}
+    assert client.delete("/api/me", json={"password": "incorrect"}, headers=headers).status_code == 401
+    assert not sent
+    assert client.post("/api/me/password", json={
+        "current_password": password, "new_password": "ChangedPassword!2026",
+    }, headers=headers).status_code == 202
+    password_code = sent[-1][2]
+    assert client.delete("/api/me", json=data, headers=headers).status_code == 202
+    assert sent[-1][:2] == (email, "deletion")
+    deletion_code = sent[-1][2]
+    assert other.delete("/api/me", json={**data, "code": deletion_code}, headers=other_headers).status_code == 400
+    assert client.delete("/api/me", json={**data, "code": password_code}, headers=headers).status_code == 400
+    assert other.get("/api/me").status_code == 200
+    assert client.delete("/api/me", json={**data, "code": deletion_code}, headers=headers).status_code == 204
+    assert client.get("/api/me").status_code == 401
+    assert other.get("/api/me").status_code == 401
+
+
 def test_delivery_failure_keeps_existing_account_usable(app, verification, caplog):
     def unavailable(*_):
         raise OSError("private SMTP response")

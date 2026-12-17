@@ -25,15 +25,26 @@
 <form id="login">
   <label>Email<input name="email" type="email" required autocomplete="username"></label>
   <label>Password<input name="password" type="password" required autocomplete="current-password" maxlength="128"></label>
-  <div id="registration-code" hidden>
-    <label>Email verification code<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" disabled></label>
-    <button type="button" class="link" data-resend-code>Resend code</button>
-  </div>
   <button id="auth-submit">Sign in</button>
 </form>
 <p id="auth-message" role="status" aria-live="polite"></p>
 <button id="auth-switch" class="link" type="button">Create a student account</button>
 {% if demo %}<p class="note">Local demo: alex@example.test (student), jordan@example.test (admin). Password: DemoParking123! All demo locations and accounts are fictional.</p>{% endif %}</div></section>
+<section id="verify-email" class="card verification-card" aria-labelledby="verify-title" hidden>
+  <h2 id="verify-title">Verify your email</h2>
+  <p>A six-digit code was sent to <strong id="verify-address"></strong>. It expires in 10 minutes.</p>
+  <p id="verify-consequence" class="warning" hidden>This will permanently delete your account, permit choice, and saved classes.</p>
+  <form id="verify-form">
+    <label for="verify-code">Verification code</label>
+    <input id="verify-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required>
+    <button id="verify-submit" type="submit">Verify code</button>
+    <p id="verify-status" role="status" aria-live="polite"></p>
+    <div class="row verification-actions">
+      <button id="verify-back" type="button" class="secondary">Back</button>
+      <button id="verify-resend" type="button" class="link">Resend code</button>
+    </div>
+  </form>
+</section>
 <section id="dashboard" hidden>
 <section id="profile-panel" class="card" aria-labelledby="profile-heading" hidden>
 <h2 id="profile-heading" tabindex="-1">My profile</h2>
@@ -46,10 +57,6 @@
   <label>Current password<input name="current_password" type="password" required maxlength="128" autocomplete="current-password"></label>
   <label>New password<input name="new_password" type="password" required minlength="12" maxlength="128" autocomplete="new-password"></label>
   <label>Confirm new password<input name="confirm_password" type="password" required minlength="12" maxlength="128" autocomplete="new-password"></label>
-  <div id="password-code" hidden>
-    <label>Email verification code<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" disabled></label>
-    <button type="button" class="link" data-resend-code>Resend code</button>
-  </div>
   <button id="password-submit">{{ 'Send verification code' if config.EMAIL_VERIFICATION_REQUIRED else 'Change password' }}</button>
 </form>
 <p id="password-message" role="status" aria-live="polite"></p></section></div>
@@ -57,7 +64,11 @@
 <h3 id="account-data-heading">Your data</h3>
 <p><a href="/api/me/export">Download my data (JSON)</a></p>
 <p>Deleting your student account also deletes your saved classes and permit choice.</p>
-<form id="delete-account"><label>Confirm your password to delete your account<input name="password" type="password" required autocomplete="current-password" maxlength="128"></label><button class="danger">Delete my account</button></form>
+<form id="delete-account">
+  <label>Confirm your password to delete your account<input name="password" type="password" required autocomplete="current-password" maxlength="128"></label>
+  <button class="danger">{{ 'Send deletion code' if config.EMAIL_VERIFICATION_REQUIRED else 'Delete my account' }}</button>
+  <p id="delete-message" role="status" aria-live="polite"></p>
+</form>
 </section></section>
 <section id="schedule-panel" hidden aria-labelledby="schedule-heading">
 <h2 id="schedule-heading" tabindex="-1">Class schedule</h2>
