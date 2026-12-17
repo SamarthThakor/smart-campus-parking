@@ -1,6 +1,6 @@
 /* Self-hosted OSM geometry: no tile service, location tracking or paid API. */
 let campusMapStarted=false, campusGeometry=null, campusSvg=null, campusMarkers=null;
-let campusLots=[], campusSelected=null, campusBusy=false, campusTimer=null, campusZoom=1;
+let campusLots=[], campusSelected=null, campusBusy=false, campusTimer=null, campusZoom=1, campusOffline=false;
 let campusRecommended=null, mapCenterX=500, mapCenterY=425, mapDrag=null, suppressMapClick=false;
 const MAP_WIDTH=1000, MAP_HEIGHT=850;
 function svgElement(tag,attrs={}) {
@@ -14,6 +14,7 @@ function mapView(){
   mapCenterY=Math.max(h/2,Math.min(MAP_HEIGHT-h/2,mapCenterY));
   campusSvg?.setAttribute("viewBox",`${mapCenterX-w/2} ${mapCenterY-h/2} ${w} ${h}`);
   $("campus-map").classList.toggle("map-zoomed",campusZoom>1);
+  $("campus-map").classList.toggle("map-label-detail",campusZoom>=1.75);
   $("map-zoom-out").disabled=campusZoom===1;
   $("map-zoom-in").disabled=campusZoom===2.5;
   $("map-reset").disabled=campusZoom===1;
@@ -71,23 +72,60 @@ function enableMapPanning(){
     if(offsets[event.key]&&panMap(...offsets[event.key]))event.preventDefault();
   });
 }
-function drawCampus(){
+const overviewBuildings = new Map([
+  ["B. Davis Schwartz Library","Schwartz Library"],
+  ["Humanities Hall","Humanities Hall"],
+  ["Hillwood Commons","Hillwood Commons"],
+  ["Kumble Hall","Kumble Hall"],
+  ["Pell Hall (Life Sciences)","Pell Hall"],
+  ["Hoxie Hall","Hoxie Hall"],
+  ["Interfaith Center","Interfaith Center"],
+  ["Pratt Recreational Center","Pratt Recreation Center"],
+]);
+function mapLabel(name,x,y,style=""){
+  const label=svgElement("text",{x,y,class:"map-label "+style,"text-anchor":"middle"});
+  label.textContent=name;
+  return label;
+}
+function drawCampus(destinations){
   campusSvg=svgElement("svg",{viewBox:"0 0 1000 850",role:"img","aria-label":"LIU Post campus streets, buildings and parking lots"});
+  const [west,south,east,north]=campusGeometry.bounds;
+  const places=destinations.map(({name,latitude,longitude})=>({
+    name,x:(longitude-west)/(east-west)*MAP_WIDTH,y:(north-latitude)/(north-south)*MAP_HEIGHT,
+  }));
   for(const kind of ["green","parking","road","building"]){
     for(const f of campusGeometry.features.filter(f=>f.kind===kind)){
       const shape=svgElement(kind==="road"?"polyline":"polygon",{points:f.points.map(p=>p.join(",")).join(" "),class:"map-"+kind});
-      if(f.name){const title=svgElement("title");title.textContent=f.name;shape.append(title);}
+      if(f.name){
+        let name=f.name;
+        if(kind==="building"){
+          const footprint=f.points.length>1?f.points.slice(0,-1):f.points;
+          const x=footprint.reduce((sum,point)=>sum+point[0],0)/footprint.length;
+          const y=footprint.reduce((sum,point)=>sum+point[1],0)/footprint.length;
+          const destination=places.find(place=>Math.hypot(place.x-x,place.y-y)<1);
+          if(destination)name=destination.name;
+          else places.push({name,x,y});
+        }
+        const title=svgElement("title");title.textContent=name;shape.append(title);
+      }
       campusSvg.append(shape);
     }
   }
-  for(const [name,x,y] of [["LIU POST",500,60],["B. Davis Schwartz Library",240,388],["Humanities Hall",360,480],["Hillwood Commons",470,610],["N ↑",945,60]]){
-    const label=svgElement("text",{x,y,class:"map-label","text-anchor":"middle"});label.textContent=name;campusSvg.append(label);
+  campusSvg.append(mapLabel("LIU POST",500,60),mapLabel("N ↑",945,60));
+  for(const {name,x,y} of places){
+    const primary=overviewBuildings.get(name);
+    const labelX=Math.min(925,Math.max(75,x));
+    campusSvg.append(mapLabel(primary??name,labelX,Math.min(y+6,828),
+      primary?"map-building-label":"map-building-label map-extra-label"));
   }
+  const names=[...new Set(places.map(place=>place.name))].sort((a,b)=>a.localeCompare(b));
+  $("map-buildings").replaceChildren(...names.map(name=>element("li",name)));
+  $("map-building-directory").hidden=names.length===0;
   campusMarkers=svgElement("g");campusSvg.append(campusMarkers);
   $("campus-map").replaceChildren(campusSvg);mapView();
 }
 function lotDescription(lot, stale=lot.report_stale){
-  const state=lot.status==="closed"?"closed":stale?"availability unknown":lot.available_spaces===0?"full":lot.available_spaces+" reported spaces";
+  const state=lot.status==="closed"?"closed":stale?"open":lot.available_spaces===0?"full":lot.available_spaces+" reported spaces";
   return `${lot.name}: ${state} (${lot.capacity} capacity)`;
 }
 function mapReportTime(lot){
@@ -116,27 +154,32 @@ function selectMapLot(id){
   const lot=campusLots.find(l=>l.lot_id===id);if(!lot)return;
   const location=campusGeometry?.lots[String(id)];
   $("map-details").replaceChildren(element("h3",lot.name),
-    element("p",lotDescription(lot)+". Accepted permits: "+lot.accepted_permits.join(", ")+"."),
+    element("p",lotDescription(lot,campusOffline||lot.report_stale)+". Accepted permits: "+lot.accepted_permits.join(", ")+"."),
     element("p",mapReportTime(lot)+". "+(lot.report_stale&&lot.has_report!==false?"This count is outdated and excluded from recommendations. ":"")+(location?location.landmark+". Approximate mapped position.":"No mapped position available.")));
   updateMapDirections();
 }
 function drawMapLots(stale=false){
+  campusOffline=stale;
   campusMarkers?.replaceChildren();
   const list=$("map-lot-list");
   // Update existing buttons so the 15-second refresh does not steal keyboard focus.
   for(const lot of campusLots){
-    const countUnknown=stale||lot.report_stale;
-    const summary=lotDescription(lot)+" · "+mapReportTime(lot);
+    const showCount=!stale&&!lot.report_stale;
+    const summary=lotDescription(lot,!showCount)+" · "+mapReportTime(lot);
     let button=document.getElementById("map-lot-"+lot.lot_id);
     if(!button){button=element("button","");button.id="map-lot-"+lot.lot_id;button.type="button";button.onclick=()=>selectMapLot(lot.lot_id);list.append(button);}
     button.textContent=(stale?"Last known: ":"")+summary;
     const p=campusGeometry?.lots[String(lot.lot_id)];if(!p||!campusMarkers)continue;
     const group=svgElement("g",{class:"map-marker",role:"button",tabindex:"0","aria-label":summary, "data-lot-id":lot.lot_id});
-    const circle=svgElement("circle",{cx:p.x,cy:p.y,r:23,class:lot.status==="closed"?"map-unavailable":countUnknown?"map-stale":lot.available_spaces===0?"map-unavailable":"map-available"});
+    const color=lot.status==="closed"||(showCount&&lot.available_spaces===0)
+      ?"map-unavailable":showCount?"map-available":"map-parking-pin";
+    const circle=svgElement("circle",{cx:p.x,cy:p.y,r:23,class:color});
     const text=svgElement("text",{x:p.x,y:p.y+6,"text-anchor":"middle",class:"map-count"});
-    text.textContent=lot.status==="closed"?"×":countUnknown?"?":String(lot.available_spaces);
+    text.textContent=lot.status==="closed"?"×":showCount?String(lot.available_spaces):"P";
+    if(color==="map-parking-pin")text.classList.add("map-parking-letter");
+    const name=mapLabel(lot.name,p.x,p.y+43,"map-lot-label");
     const title=svgElement("title");title.textContent=summary;
-    group.append(circle,text,title);group.onclick=()=>selectMapLot(lot.lot_id);
+    group.append(circle,text,name,title);group.onclick=()=>selectMapLot(lot.lot_id);
     group.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();selectMapLot(lot.lot_id);}};
     campusMarkers.append(group);
   }
@@ -148,14 +191,21 @@ async function refreshCampusMap(){
   campusBusy=true;$("map-refresh").disabled=true;
   try{
     if(!campusGeometry){
-      try {campusGeometry=await request("/static/campus-map.json");drawCampus();}
-      catch(error){$("campus-map").textContent="Map drawing unavailable. Parking availability remains available below.";}
+      try {
+        const [geometry,destinations]=await Promise.all([request("/static/campus-map.json"),request("/api/buildings")]);
+        campusGeometry=geometry;
+        drawCampus(destinations);
+      }
+      catch(error){
+        campusGeometry=null;
+        $("campus-map").textContent="Map drawing unavailable. Parking availability remains available below.";
+      }
     }
     const data=await request("/api/map/lots");campusLots=data.lots;drawMapLots();
     $("map-status").textContent="Connected · server checked "+dateTime(data.fetched_at)+". Each lot shows when its count was reported. Counts expire after 24 hours.";
   }catch(error){
     drawMapLots(true);
-    $("map-status").textContent="Availability update failed. Displayed counts are last known and may be outdated. "+error.message;
+    $("map-status").textContent="Availability update failed. Check the last report times below. "+error.message;
     if(error.status===401){clearInterval(campusTimer);campusTimer=null;}
   }finally{campusBusy=false;$("map-refresh").disabled=false;}
 }

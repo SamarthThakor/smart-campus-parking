@@ -110,13 +110,20 @@ try:
         expect(page.locator("#campus-map svg")).to_be_visible()
         expect(page.locator("#map-lot-1")).to_contain_text("10 reported spaces")
         expect(page.locator("#map-lot-1")).to_contain_text("Count reported")
-        expect(page.locator("#map-lot-5")).to_contain_text("Lot D: availability unknown")
+        expect(page.locator("#map-lot-5")).to_contain_text("Lot D: open (100 capacity)")
+        expect(page.locator("#map-lot-5")).to_contain_text("No count reported yet")
         expect(page.locator("#map-lot-6")).to_contain_text("Staff Parking B")
+        assert page.locator("#map-lot-list button").evaluate_all("(buttons) => buttons.map(button => button.id)") == [
+            f"map-lot-{lot}" for lot in (1, 2, 3, 5, 4, 6)
+        ]
+        expect(page.locator("#campus-map .map-lot-label")).to_have_text(
+            ["Lot A", "Lot B", "Lot C", "Lot D", "Staff Parking A", "Staff Parking B"]
+        )
+        expect(page.locator("#campus-map .map-building-label").get_by_text("Schwartz Library", exact=True)).to_be_visible()
         expect(page.locator("#schedule-panel")).to_be_hidden()
         expect(page.locator("#delete-account")).to_be_hidden()
-        expect(page.locator("#building option")).to_have_text(
-            ["Library Building", "Humanities Hall", "Hillwood Commons"]
-        )
+        expect(page.locator("#building option").get_by_text("B. Davis Schwartz Library", exact=True)).to_have_count(1)
+        expect(page.locator("#building option").get_by_text("Pell Hall (Life Sciences)", exact=True)).to_have_count(1)
         page.get_by_label("Permit type", exact=True).select_option("1")
         page.get_by_role("button", name="Save permit", exact=True).click()
         expect(page.locator("#message")).to_have_text("Permit saved.")
@@ -165,6 +172,10 @@ try:
         expect(admin.get_by_role("form", name="Staff Parking A", exact=True)).to_be_visible()
         expect(admin.get_by_role("form", name="Staff Parking B", exact=True)).to_be_visible()
         expect(admin.get_by_role("form", name="Lot D", exact=True)).to_be_visible()
+        expect(admin.locator("#campus-map .map-lot-label")).to_have_text(
+            ["Lot A", "Lot B", "Lot C", "Lot D", "Staff Parking A", "Staff Parking B"]
+        )
+        expect(admin.get_by_role("form", name="Lot D", exact=True).locator('input[type="number"]')).to_have_attribute("max", "100")
         lot = admin.get_by_role("form", name="Lot B", exact=True)
         lot.get_by_label("Lot status").select_option("closed")
         lot.get_by_role("button", name="Save lot").click()
@@ -304,11 +315,13 @@ try:
         page.route("**/api/map/lots", lambda route: route.fulfill(status=503,
             content_type="application/json",body='{"error":{"message":"Database temporarily unavailable."}}'))
         page.locator("#map-refresh").click()
-        expect(page.locator("#map-status")).to_contain_text("last known")
-        expect(page.locator("#map-lot-1")).to_contain_text("7 reported spaces")
+        expect(page.locator("#map-status")).to_contain_text("last report times")
+        expect(page.locator("#map-lot-1")).to_contain_text("Count reported")
+        expect(page.locator("#map-lot-1")).not_to_contain_text("reported spaces")
         page.unroute("**/api/map/lots")
         page.locator("#map-refresh").click()
         expect(page.locator("#map-status")).to_contain_text("Connected")
+        expect(page.locator("#map-lot-1")).to_contain_text("7 reported spaces")
         screenshot(page,"07-beta-campus-map-mobile.png")
         screenshot(admin,"08-beta-campus-map-admin.png")
         # Real browser profile controls use the same persisted owner record.
@@ -446,7 +459,7 @@ try:
                 "campus map displays local OSM geometry",
                 "student map automatically reflects administrator save",
                 "map details include report timestamp",
-                "map outage preserves last-known availability and recovers",
+                "map outage preserves report times and recovers",
                 "profile saves and persists in SQLite after reload",
                 "profile name renders markup as text",
                 "offline profile save preserves input and recovers",
@@ -457,7 +470,7 @@ try:
                 "password change signs out current and second browser sessions",
                 "new password login retains display name",
                 "lot buttons show the original report time",
-                "class form offers three campus destinations",
+                "class form offers LIU Post destinations",
                 "parking recommendation explains the arrival buffer",
                 "student account menu opens the profile and returns to the student dashboard",
                 "administrator account menu returns to the administrator dashboard",

@@ -1,6 +1,7 @@
 from datetime import datetime, time, timezone
 from sqlalchemy import select
 from werkzeug.security import generate_password_hash
+from .campus_catalog_v1 import apply_campus_catalog
 from .models import permits, users, buildings, classes, lots, lot_permits, walks, UNREPORTED_AT
 
 
@@ -61,6 +62,7 @@ def seed_catalog(conn):
     if conn.execute(select(permits.c.permit_id).limit(1)).first():
         extend_parking_catalog(conn)
         add_campus_destinations(conn)
+        apply_campus_catalog(conn)
         return
     conn.execute(
         permits.insert(),
@@ -105,6 +107,7 @@ def seed_catalog(conn):
     )
     extend_parking_catalog(conn)
     add_campus_destinations(conn)
+    apply_campus_catalog(conn)
 
 
 def seed_demo(conn):

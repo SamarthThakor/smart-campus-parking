@@ -16,7 +16,21 @@
 .map-marker {cursor:pointer}
 .map-marker:focus circle {stroke:#192cd8;stroke-width:6}
 .map-marker circle {stroke:white;stroke-width:3}
-.map-available {fill:#08775f}.map-unavailable {fill:#ac3434}.map-stale {fill:#617079}
+.map-available {fill:#08775f}.map-unavailable {fill:#ac3434}
+.map-marker circle.map-parking-pin {fill:#fff;stroke:#205c49}
+.map-count.map-parking-letter {fill:#205c49}
+.map-building-label {font-size:13px;pointer-events:none}
+.map-extra-label {display:none}
+.map-label-detail .map-extra-label {display:inline}
+.map-lot-label {fill:#164738;pointer-events:none}
+#map-building-directory {margin:12px 0}
+#map-building-directory summary {cursor:pointer;font-weight:600}
+#map-buildings {columns:2 15rem;padding-left:20px}
+#map-buildings li {break-inside:avoid;padding:3px 0}
+@media(max-width:650px){
+  .map-lot-label {font-size:22px}
+  .map-building-label {font-size:17px}
+}
 .map-count {fill:#fff;font-size:18px;font-weight:800;pointer-events:none}
 .map-controls {position:absolute;right:12px;bottom:12px;display:flex;gap:4px;padding:4px;background:white;border:1px solid #c7d3d0;border-radius:9px;box-shadow:0 4px 12px #163d3526}
 .map-controls button {width:auto;min-width:44px;padding:7px 10px}

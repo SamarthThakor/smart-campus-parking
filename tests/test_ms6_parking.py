@@ -1,7 +1,11 @@
 from datetime import timedelta
 
 from sqlalchemy import select
+from alembic import command
+from alembic.config import Config
+from pathlib import Path
 
+from app.campus_catalog_v1 import DESTINATIONS
 from app.models import buildings, classes, lot_permits, lots, walks
 from test_project import FIXED, app, login
 
@@ -36,7 +40,8 @@ def test_existing_catalog_can_add_destinations_without_resetting_data(app):
     assert runner.invoke(args=["init-catalog"]).exit_code == 0
     student, headers = login(app)
     destinations = {item["name"]: item["building_id"] for item in student.get("/api/buildings").json}
-    assert set(destinations) == {"Humanities Hall", "Hillwood Commons", "Library Building"}
+    assert set(destinations) == {destination[0] for destination in DESTINATIONS}
+    assert destinations["B. Davis Schwartz Library"] == 1
     saved = student.patch("/api/classes/2", json={"building_id": destinations["Hillwood Commons"]}, headers=headers)
     assert saved.status_code == 200
     response = student.get("/api/recommendations").json
@@ -67,4 +72,33 @@ def test_existing_catalog_adds_new_lots_without_resetting_staff_parking(app):
     assert by_id[6]["name"] == "Staff Parking B" and by_id[6]["accepted_permits"] == ["Staff"]
     assert all(not by_id[lot_id]["has_report"] and by_id[lot_id]["report_stale"] for lot_id in [5, 6])
     with app.extensions["db"].connect() as conn:
-        assert len(conn.execute(select(walks).where(walks.c.lot_id.in_([5, 6]))).all()) == 6
+        assert len(conn.execute(select(walks).where(walks.c.lot_id.in_([5, 6]))).all()) == 2 * len(DESTINATIONS)
+
+
+def test_catalog_upgrade_keeps_saved_class_and_report_and_applies_new_capacity(app):
+    engine = app.extensions["db"]
+    config = Config()
+    config.set_main_option("script_location", str(Path(__file__).resolve().parents[1] / "migrations"))
+    with engine.begin() as conn:
+        config.attributes["connection"] = conn
+        command.stamp(config, "0005_email_codes")
+        conn.execute(walks.delete().where(walks.c.building_id > 3))
+        conn.execute(buildings.delete().where(buildings.c.building_id > 3))
+        conn.execute(buildings.update().where(buildings.c.building_id == 1)
+                     .values(name="Library Building"))
+        conn.execute(lots.update().where(lots.c.lot_id == 2).values(
+            capacity=50, available_spaces=7, updated_at=FIXED.isoformat(),
+        ))
+        command.upgrade(config, "head")
+        assert conn.execute(select(classes.c.building_id).where(classes.c.class_id == 1)).scalar_one() == 1
+        assert len(conn.execute(select(walks)).all()) == 6 * len(DESTINATIONS)
+    admin, headers = login(app, "jordan@example.test")
+    student, _ = login(app)
+    order = [1, 2, 3, 5, 4, 6]
+    mapped = student.get("/api/map/lots").json["lots"]
+    assert [lot["lot_id"] for lot in mapped] == order
+    assert [lot["lot_id"] for lot in admin.get("/api/admin/lots").json] == order
+    assert all(lot["capacity"] == 100 for lot in mapped)
+    assert mapped[1]["available_spaces"] == 7
+    assert mapped[1]["updated_at"] == FIXED.isoformat()
+    assert admin.patch("/api/admin/lots/2", json={"available_spaces": 100}, headers=headers).status_code == 200
