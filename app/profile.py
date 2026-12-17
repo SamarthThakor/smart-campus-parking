@@ -153,7 +153,7 @@ def delete_account():
 @api.get("/api/buildings")
 def building_list():
     with db().connect() as conn:
-        return jsonify([dict(x) for x in conn.execute(select(buildings)).mappings()])
+        return jsonify([dict(x) for x in conn.execute(select(buildings).order_by(buildings.c.building_id)).mappings()])
 
 
 @api.get("/api/permits")

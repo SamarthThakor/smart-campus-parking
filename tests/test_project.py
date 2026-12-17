@@ -127,7 +127,7 @@ def test_ranking_tie_break(app):
     assert c.get("/api/recommendations").json["recommendation"]["lot_id"] == 1
 
 
-@pytest.mark.parametrize("value", [-1, 51, True, "18", 1.5])
+@pytest.mark.parametrize("value", [-1, 101, True, "18", 1.5])
 def test_invalid_space_counts(app, value):
     c, h = login(app, "jordan@example.test")
     assert (

@@ -13,7 +13,7 @@ def map_lots():
     checked_at = now()
     with db().connect() as conn:
         records = []
-        for row in conn.execute(select(lots).order_by(lots.c.lot_id)).mappings():
+        for row in conn.execute(select(lots).order_by(lots.c.name, lots.c.lot_id)).mappings():
             accepted = list(conn.execute(
                 select(permits.c.name).join(lot_permits)
                 .where(lot_permits.c.lot_id == row["lot_id"])
@@ -38,7 +38,7 @@ def recommendation():
 def admin_lots():
     with db().connect() as conn:
         records = []
-        for row in conn.execute(select(lots).order_by(lots.c.lot_id)).mappings():
+        for row in conn.execute(select(lots).order_by(lots.c.name, lots.c.lot_id)).mappings():
             row = dict(row)
             row["has_report"] = row["updated_at"] != UNREPORTED_AT
             row["permit_ids"] = list(

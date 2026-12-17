@@ -30,7 +30,7 @@ def test_versioned_upgrade_preserves_existing_records(tmp_path):
     with upgraded.extensions["db"].connect() as c:
         assert (
             c.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-            == "0005_email_codes"
+            == "0006_campus_catalog"
         )
         assert (
             c.execute(
